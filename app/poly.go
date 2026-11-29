@@ -1,9 +1,8 @@
 package app
 
 import (
+	"slices"
 	"time"
-
-	"golang.org/x/exp/slices"
 )
 
 type Poly struct {
