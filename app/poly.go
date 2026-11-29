@@ -34,6 +34,14 @@ func (p *Poly) Delete(offsets ...int) {
 	}
 }
 
+func (p *Poly) Update(offset int, pt Point) bool {
+	if offset < 0 || offset >= len(p.Points) {
+		return false
+	}
+	p.Points[offset] = pt
+	return true
+}
+
 func NewPoly(from NewPolyData, userID string) *Poly {
 	return &Poly{
 		Points:  from.Points,

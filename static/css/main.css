@@ -141,13 +141,24 @@ ul {
     padding-top: 10px;
     padding-left: 5px;
     padding-bottom: 5px;
-    height: 150px;
+    min-height: 150px;
     font-size: 18px;
     display: flex;
     flex-direction: column;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: space-between;
     width: 205px;
+    border-radius: 5px;
+}
+
+#pointform.editing {
+    background-color: rgba(255, 228, 196, 0.45);
+}
+
+.formerror {
+    color: indianred;
+    font-size: 12px;
+    margin-top: 4px;
 }
 
 #pointrow {
@@ -287,6 +298,25 @@ form:invalid .append-btn {
     cursor: default;
 }
 
+.cancel-btn {
+    color: lightslategray;
+    border: 1px slategray solid;
+    background-color: snow;
+    border-radius: 5px;
+    height: 30px;
+    width: 75px;
+    cursor: pointer;
+    font-size: inherit;
+    font-family: inherit;
+    line-height: 28px;
+}
+
+.cancel-btn:focus,
+.cancel-btn:hover {
+    color: darkslategray;
+    background-color: #f1f1f1;
+}
+
 .polyitem {
     width: 205px;
     height: 20px;
@@ -351,8 +381,8 @@ form:invalid .append-btn {
 
 .pointitem {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
+    align-items: center;
+    gap: 3px;
     border-radius: 2px;
     margin-top: 2px;
     cursor: pointer;
@@ -366,18 +396,32 @@ form:invalid .append-btn {
     background-color: lightseagreen !important;
 }
 
+.editingpoint {
+    outline: 1px solid darkslategray;
+}
+
 .pointxy {
     padding-left: 3px;
+    white-space: nowrap;
 }
 
 .pointlabel {
-    width: 108px;
+    flex: 1;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
     text-align: center;
     text-transform: capitalize;
 }
 
+.pointactions {
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.pointedit,
 .pointdel {
     background-color: lightgray;
     padding: 1px;
@@ -386,6 +430,7 @@ form:invalid .append-btn {
     border-radius: 2px;
 }
 
+.pointedit:hover,
 .pointdel:hover {
     background-color: moccasin;
     cursor: pointer;

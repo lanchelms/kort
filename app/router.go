@@ -49,6 +49,7 @@ func NewRouter(svc *Service) *Router {
 		})
 
 		r.Route("/point", func(r chi.Router) {
+			r.Put("/{polyId}/{offset}", svc.updatePoint)
 			r.Delete("/{polyId}/{offset}", svc.deletePoint)
 		})
 

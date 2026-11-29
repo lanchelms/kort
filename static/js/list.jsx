@@ -1,4 +1,4 @@
-const PolyList = ({ polys, activePolyId, setActivePolyId, activePoint, setActivePoint, getUser, remove }) => {
+const PolyList = ({ polys, activePolyId, setActivePolyId, activePoint, setActivePoint, getUser, remove, editing, setEditing }) => {
     const listOpenKey = "list-open";
     const listOpenInit = localStorage.getItem(listOpenKey);
     const [listOpen, setListOpen] = React.useState((listOpenInit === null || listOpenInit === 'true'));
@@ -46,7 +46,8 @@ const PolyList = ({ polys, activePolyId, setActivePolyId, activePoint, setActive
         // Get list of points, if active for this poly
         if (showPoints) {
             points = poly.points.map((point, i) => {
-                const pointClass = isActivePoint(point) ? "pointitem activepoint" : "pointitem"
+                const isEditing = editing && editing.polyId === poly.id && editing.index === i;
+                const pointClass = "pointitem" + (isActivePoint(point) ? " activepoint" : "") + (isEditing ? " editingpoint" : "");
                 const pointStyle = {
                     "backgroundColor": `color-mix(in srgb, ${biomeColor(point.biome)} 15%, white)`,
                 };
@@ -56,7 +57,10 @@ const PolyList = ({ polys, activePolyId, setActivePolyId, activePoint, setActive
                     <li style={pointStyle} className={pointClass} key={i} onClick={() => setActivePoint(point)}>
                         <div className={"pointxy"}>({point.x}, {point.y})</div>
                         <div className={"pointlabel"}>{label}</div>
-                        <div className={"pointdel"} key={i} onClick={() => remove(poly.id, i)}>delete</div>
+                        <div className={"pointactions"}>
+                            <div className={"pointedit"} onClick={(e) => { e.stopPropagation(); setActivePoint(point); setEditing({ polyId: poly.id, index: i, point: point }); }}>edit</div>
+                            <div className={"pointdel"} onClick={(e) => { e.stopPropagation(); remove(poly.id, i); }}>delete</div>
+                        </div>
                     </li>
                 )
             })

@@ -10,6 +10,7 @@ const App = () => {
     const [users, setUsers] = React.useState();
     const [userId, setUserId] = React.useState();
     const [pointStream, setPointStream] = React.useState();
+    const [editing, setEditing] = React.useState(null);
 
     const headers = { "Content-Type": "application/json" }
     if (bearer) {
@@ -17,6 +18,13 @@ const App = () => {
     }
 
     React.useEffect(() => {
+        setEditing(null);
+    }, [activePolyId]);
+
+    React.useEffect(() => {
+        if (!bearer) {
+            setEditing(null);
+        }
         if (bearer === undefined) return;
         const tokenStorage = localStorage.getItem("token");
         if (tokenStorage == null) return;
@@ -148,6 +156,34 @@ const App = () => {
         });
     }
 
+    function update(polyId, index, point) {
+        return fetch(`/point/${polyId}/${index}`, { body: JSON.stringify(point), method: "PUT", headers: headers })
+            .then(res => {
+                if (res.status === 401) {
+                    localStorage.removeItem("token");
+                    setBearer();
+                    throw new Error("Session invalid");
+                }
+                if (res.status === 403) {
+                    throw new Error("Not allowed to edit this item");
+                }
+                if (!res.ok) {
+                    throw new Error(res.statusText || "Failed to update point");
+                }
+
+                return res.json();
+            }).then(saved => {
+                setPolys(prev => prev.map(poly => {
+                    if (poly.id !== polyId) return poly;
+                    const points = [...poly.points];
+                    points[index] = saved;
+                    return Object.assign({}, poly, { points: points });
+                }));
+                setActivePoint(saved);
+                return saved;
+            });
+    }
+
     function remove(p, i) {
         return fetch(`/point/${p}/${i}`, { method: "DELETE", headers: headers })
             .then(res => {
@@ -155,9 +191,14 @@ const App = () => {
                     throw new Error(res.statusText, res.body);
                 }
 
+                if (editing && editing.polyId === p) {
+                    setEditing(null);
+                }
                 setPolys(prev => {
-                    let active = prev.find(poly => poly.id === activePolyId)
-                    active.points.splice(i, 1);
+                    let active = prev.find(poly => poly.id === p);
+                    if (active) {
+                        active.points.splice(i, 1);
+                    }
                     return [...prev];
                 });
             });
@@ -185,14 +226,19 @@ const App = () => {
         setActivePoint,
         getUser,
         remove,
+        editing,
+        setEditing,
     }
 
     const sidebarProps = {
         create,
         append,
+        update,
         polys,
         activePolyId,
         setActivePoint,
+        editing,
+        setEditing,
     }
 
     const pingProps = {
