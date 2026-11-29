@@ -5,6 +5,7 @@ go 1.26.0
 ignore ./node_modules
 
 require (
+	github.com/BurntSushi/toml v1.5.0
 	github.com/bmhatfield/sse v0.4.0
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/stretchr/testify v1.11.1
@@ -12,6 +13,7 @@ require (
 	github.com/vmihailenco/msgpack/v5 v5.4.1
 	go.etcd.io/bbolt v1.5.0
 	golang.org/x/crypto v0.59.0
+	golang.org/x/oauth2 v0.36.0
 )
 
 require (

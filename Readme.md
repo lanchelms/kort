@@ -63,6 +63,39 @@ See `./kort --help` for more
 
 See the [Point Exports](static/backup/Readme.md) page for sample points and backup `js` snippets.
 
+## Discord sign-in
+
+Create a Discord application and register the exact redirect URI
+`https://kort.example.com/auth/discord/callback`. Use an assigned guild role ID
+for each entry in a TOML file:
+
+```toml
+client_id = "123456789012345678"
+guild_id = "234567890123456789"
+
+[roles]
+"345678901234567890" = ["c", "r"]
+"456789012345678901" = ["u", "d"]
+```
+
+Supply the client secret through `KORT_DISCORD_CLIENT_SECRET` and run
+`./kort --discord-config discord.toml --public-origin https://kort.example.com`.
+Serve the browser-facing origin over HTTPS, for example through a reverse proxy,
+and omit the OAuth callback query string from proxy access logs. Restart Kort to
+apply configuration changes. Local token login is also available.
+
+Discord sign-in requires guild membership, completed membership screening, and
+a mapped role. Kort combines permissions from all matching roles. A role mapped
+to `[]` grants baseline access, including creating and managing one's own items
+and sending pings. Discord users have separate Kort identities from local users,
+and their rights are managed in TOML.
+
+Discord sessions use signed browser cookies that expire after eight hours and
+survive a server restart with the same Discord credentials and public origin.
+Membership and roles are checked at sign-in. Signing out clears the browser
+cookie. A previously copied cookie remains valid until it expires or the
+Discord client secret changes.
+
 ## Linting
 
 Install golangci-lint v2 with support for your Go toolchain, and use Node.js

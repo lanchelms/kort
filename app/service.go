@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/bmhatfield/sse"
@@ -21,37 +22,49 @@ const (
 )
 
 type Service struct {
-	store  *Store
-	events *sse.EventServer
+	store   *Store
+	events  *sse.EventServer
+	discord *DiscordAuth
+}
+
+func (s *Service) authenticatedUser(r *http.Request) *User {
+	if len(r.Header.Values("Authorization")) != 0 {
+		b, err := DecodeBearer(r.Header.Get("Authorization"))
+		if err != nil || strings.HasPrefix(b.UserID, discordPrefix) {
+			return nil
+		}
+		u, err := s.store.Users().Get(b.UserID)
+		if err != nil || u.VerifyToken(b.Token) != nil {
+			return nil
+		}
+		return u
+	}
+	if s.discord == nil {
+		return nil
+	}
+	id := s.discord.verifyCookie(sessionCookie, cookieValue(r, sessionCookie))
+	if id == "" {
+		return nil
+	}
+	u, err := s.store.Users().Get(id)
+	if err != nil {
+		return nil
+	}
+	return u
 }
 
 func (s *Service) auth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := r.Header.Get("Authorization")
-		if h == "" {
-			http.Error(w, "missing authorization header", http.StatusUnauthorized)
+		u := s.authenticatedUser(r)
+		if u == nil {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-
-		b, err := DecodeBearer(h)
-		if err != nil {
-			http.Error(w, "bearer token invalid format", http.StatusUnauthorized)
+		if strings.HasPrefix(u.ID(), discordPrefix) && r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("Origin") != s.discord.origin {
+			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-
-		u, err := s.store.Users().Get(b.UserID)
-		if err != nil {
-			http.Error(w, "no such user", http.StatusUnauthorized)
-			return
-		}
-
-		if err := u.VerifyToken(b.Token); err != nil {
-			http.Error(w, "token invalid", http.StatusUnauthorized)
-			return
-		}
-
-		ctx := context.WithValue(r.Context(), UserContextKey, u)
-		next.ServeHTTP(w, r.WithContext(ctx))
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), UserContextKey, u)))
 	})
 }
 
@@ -362,13 +375,16 @@ func (s *Service) logActiveStreams(d time.Duration) {
 	}
 }
 
-func NewService(store *Store) *Service {
+func NewService(store *Store, discord ...*DiscordAuth) *Service {
 	events := sse.NewEventServer()
 	events.Create(PointStream)
 
 	svc := &Service{
 		store:  store,
 		events: events,
+	}
+	if len(discord) != 0 {
+		svc.discord = discord[0]
 	}
 	go svc.logActiveStreams(1 * time.Minute)
 
