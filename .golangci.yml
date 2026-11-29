@@ -1,0 +1,14 @@
+version: "2"
+
+linters:
+  exclusions:
+    rules:
+      # Allow best-effort deferred cleanup.
+      - linters: [errcheck]
+        source: '^\s*defer\s+(\S+\.Close|os\.Remove)\('
+      - linters: [errcheck]
+        path: '^app/admin(_test)?\.go$'
+        source: '^\s*ln\.Close\(\)\s*$'
+      - linters: [errcheck]
+        path: '^app/db\.go$'
+        source: '^\s*s\.db\.Close\(\)\s*$'

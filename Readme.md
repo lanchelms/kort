@@ -63,6 +63,13 @@ See `./kort --help` for more
 
 See the [Point Exports](static/backup/Readme.md) page for sample points and backup `js` snippets.
 
+## Linting
+
+Install golangci-lint v2 with support for your Go toolchain, and use Node.js
+20.19+, 22.13+, or 24+. Run `npm ci` to install the frontend lint dependencies,
+then run `make lint`. Use `make lint-go` or `make lint-js` to run either check
+by itself.
+
 ## Coming Soon
 
 - Multiplayer Live Point additions

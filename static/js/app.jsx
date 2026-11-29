@@ -56,7 +56,7 @@ const App = () => {
         let token;
         try {
             token = JSON.parse(atob(tokenStorage.trim()));
-        } catch (err) {
+        } catch (_err) {
             console.log("removing bad token");
             localStorage.removeItem("token");
             return;
@@ -465,7 +465,7 @@ const App = () => {
                 onAddDrawPoint={addDrawPoint}
                 onFinishDraw={finishDrawing}
             />
-            <img id="logout" src="images/xmark.svg" onClick={(e) => { localStorage.removeItem("token"); setPolys(); setBearer(); }} />
+            <img id="logout" src="images/xmark.svg" onClick={() => { localStorage.removeItem("token"); setPolys(); setBearer(); }} />
             <Compass />
             {bearer && <Ping {...pingProps} />}
             {bearer && <Sidebar {...sidebarProps}>

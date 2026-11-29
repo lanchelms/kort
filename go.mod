@@ -2,6 +2,8 @@ module github.com/bmhatfield/kort
 
 go 1.26.0
 
+ignore ./node_modules
+
 require (
 	github.com/bmhatfield/sse v0.4.0
 	github.com/go-chi/chi/v5 v5.5.0
