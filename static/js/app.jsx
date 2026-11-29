@@ -17,26 +17,37 @@ const App = () => {
         headers["Authorization"] = `Bearer ${bearer}`;
     }
 
-    React.useEffect(() => {
-        if (bearer === undefined) return;
-        const tokenStorage = localStorage.getItem("token");
-        if (tokenStorage == null) return;
-
-        let token;
-        try {
-            token = JSON.parse(atob(tokenStorage.trim()));
-        } catch (err) {
-            console.log("removing bad token");
-            localStorage.removeItem("token");
-            return;
-        }
-
-
-        setUserId(token.i);
-    }, [bearer]);
+    function clearAuth(error) {
+        localStorage.removeItem("token");
+        setBearer(null);
+        setUsers(undefined);
+        setUserId(undefined);
+        setLoginError(error || "");
+    }
 
     React.useEffect(() => {
         if (!bearer) return;
+
+        try {
+            const token = JSON.parse(atob(bearer.trim()));
+            if (!token || !token.i) {
+                throw new Error("missing user id");
+            }
+            setUserId(token.i);
+        } catch (err) {
+            console.log("removing bad token");
+            clearAuth("Invalid login token");
+        }
+    }, [bearer]);
+
+    React.useEffect(() => {
+        if (!bearer) {
+            if (pointStream) {
+                pointStream.close();
+                setPointStream(undefined);
+            }
+            return;
+        }
 
         if (pointStream === undefined) {
             const stream = new EventSource("/events?stream=points");
@@ -84,14 +95,22 @@ const App = () => {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ username: username, password: password }),
         }).then(res => {
-            if (!res.ok) {
+            if (res.status === 401) {
                 setLoginError("Invalid username or password");
+                return;
+            }
+            if (!res.ok) {
+                setLoginError("Login failed");
                 return;
             }
 
             return res.json();
         }).then(json => {
-            if (!json || !json.token) return;
+            if (json === undefined) return;
+            if (!json || !json.token) {
+                setLoginError("Login failed");
+                return;
+            }
 
             localStorage.setItem("token", json.token);
             setBearer(json.token);
@@ -103,15 +122,28 @@ const App = () => {
     React.useEffect(() => {
         if (!bearer) return;
 
+        let cancelled = false;
         fetch("/users", { headers: headers }).then(res => {
+            if (res.status === 401) {
+                if (!cancelled) {
+                    clearAuth("Session invalid, please log in again");
+                }
+                return;
+            }
             if (!res.ok) {
                 throw new Error(res.statusText, res.body);
             }
 
             return res.json();
         }).then(json => {
-            setUsers(json);
+            if (!cancelled && json) {
+                setUsers(json);
+            }
+        }).catch(err => {
+            console.error("failed to load users", err);
         });
+
+        return () => { cancelled = true; };
     }, [bearer]);
 
     React.useEffect(() => {
@@ -158,6 +190,10 @@ const App = () => {
 
         return fetch("/poly", { body: JSON.stringify(update), method: "POST", headers: headers }
         ).then(res => {
+            if (res.status === 401) {
+                clearAuth("Session invalid, please log in again");
+                throw new Error(res.statusText, res.body);
+            }
             if (!res.ok) {
                 throw new Error(res.statusText, res.body);
             }
@@ -228,7 +264,7 @@ const App = () => {
     return (
         <div>
             <Cartograph polys={polys} activePoint={activePoint} pingPoints={pingPoints} otherPingPoints={otherPingPoints} getUser={getUser} />
-            <img id="logout" src="images/xmark.svg" onClick={(e) => { localStorage.removeItem("token"); setPolys(); setBearer(); }} />
+            <img id="logout" src="images/xmark.svg" onClick={() => clearAuth()} />
             <Compass />
             {bearer && <Ping {...pingProps} />}
             {bearer && <Sidebar {...sidebarProps}>
