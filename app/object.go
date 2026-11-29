@@ -60,25 +60,50 @@ func (o *Object[T]) Replace(obj T) error {
 	})
 }
 
+func (o *Object[T]) Mutate(id string, mutate func(T) (T, error)) (T, error) {
+	var obj T
+	err := o.db.Update(func(tx *bolt.Tx) error {
+		if err := o.read(tx, id, &obj); err != nil {
+			return err
+		}
+		updated, err := mutate(obj)
+		if err != nil {
+			return err
+		}
+
+		obj = updated
+		b, err := msgpack.Marshal(obj)
+		if err != nil {
+			return err
+		}
+		return tx.Bucket(Key(o.bucket)).Put(Key(id), b)
+	})
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	return obj, nil
+}
+
 func (o *Object[T]) Get(id string) (T, error) {
 	var obj T
-	if err := o.db.View(func(tx *bolt.Tx) error {
-		bucket := tx.Bucket(Key(o.bucket))
-		if bucket == nil {
-			return ErrNoBucket
-		}
+	err := o.db.View(func(tx *bolt.Tx) error {
+		return o.read(tx, id, &obj)
+	})
+	return obj, err
+}
 
-		b := bucket.Get(Key(id))
-		if b == nil {
-			return ErrNotFound
-		}
-
-		return msgpack.Unmarshal(b, &obj)
-	}); err != nil {
-		return obj, err
+func (o *Object[T]) read(tx *bolt.Tx, id string, obj *T) error {
+	bucket := tx.Bucket(Key(o.bucket))
+	if bucket == nil {
+		return ErrNoBucket
 	}
 
-	return obj, nil
+	b := bucket.Get(Key(id))
+	if b == nil {
+		return ErrNotFound
+	}
+	return msgpack.Unmarshal(b, obj)
 }
 
 func (o *Object[T]) List() ([]T, error) {

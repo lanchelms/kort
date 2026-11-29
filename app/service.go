@@ -154,6 +154,33 @@ func (s *Service) getPolys(w http.ResponseWriter, r *http.Request) {
 	s.encode(w, t, err)
 }
 
+var (
+	errPolyUpdateForbidden = errors.New("forbidden")
+	errPointNotFound       = errors.New("point not found")
+)
+
+func (s *Service) mutatePoly(id string, user *User, mutate func(*Poly) error) (*Poly, error) {
+	return s.store.Polys().Mutate(id, func(p *Poly) (*Poly, error) {
+		if !user.Can(Update, p.UserID) {
+			return nil, errPolyUpdateForbidden
+		}
+		return p, mutate(p)
+	})
+}
+
+func (s *Service) pointMutationError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, ErrNotFound):
+		http.Error(w, "poly not found", http.StatusNotFound)
+	case errors.Is(err, errPolyUpdateForbidden):
+		http.Error(w, err.Error(), http.StatusForbidden)
+	case errors.Is(err, errPointNotFound):
+		http.Error(w, err.Error(), http.StatusNotFound)
+	default:
+		s.error(w, err)
+	}
+}
+
 func (s *Service) deletePoint(w http.ResponseWriter, r *http.Request) {
 	user, ok := r.Context().Value(UserContextKey).(*User)
 	if !ok {
@@ -168,22 +195,22 @@ func (s *Service) deletePoint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p, err := s.store.Polys().Get(id)
-	if err != nil {
-		s.error(w, err)
-		return
-	}
-
-	if !user.Can(Update, p.UserID) {
+	_, err = s.mutatePoly(id, user, func(p *Poly) error {
+		if offset < 0 || offset >= len(p.Points) {
+			return errPointNotFound
+		}
+		p.Delete(offset)
+		return nil
+	})
+	if errors.Is(err, errPolyUpdateForbidden) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-
-	p.Delete(offset)
-	if err := s.store.Polys().Replace(p); err != nil {
-		s.error(w, err)
+	if errors.Is(err, errPointNotFound) {
+		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
+	s.error(w, err)
 }
 
 func (s *Service) updatePoint(w http.ResponseWriter, r *http.Request) {
@@ -210,27 +237,14 @@ func (s *Service) updatePoint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p, err := s.store.Polys().Get(id)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			http.Error(w, "poly not found", http.StatusNotFound)
-			return
+	_, err = s.mutatePoly(id, user, func(p *Poly) error {
+		if !p.Update(offset, pt) {
+			return errPointNotFound
 		}
-		s.error(w, err)
-		return
-	}
-
-	if !user.Can(Update, p.UserID) {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-
-	if !p.Update(offset, pt) {
-		http.Error(w, "point not found", http.StatusNotFound)
-		return
-	}
-	if err := s.store.Polys().Replace(p); err != nil {
-		s.error(w, err)
+		return nil
+	})
+	if err != nil {
+		s.pointMutationError(w, err)
 		return
 	}
 
@@ -265,27 +279,14 @@ func (s *Service) updatePointsBiome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p, err := s.store.Polys().Get(id)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			http.Error(w, "poly not found", http.StatusNotFound)
-			return
+	p, err := s.mutatePoly(id, user, func(p *Poly) error {
+		if !p.SetBiome(req.Offsets, req.Biome) {
+			return errPointNotFound
 		}
-		s.error(w, err)
-		return
-	}
-
-	if !user.Can(Update, p.UserID) {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-
-	if !p.SetBiome(req.Offsets, req.Biome) {
-		http.Error(w, "point not found", http.StatusNotFound)
-		return
-	}
-	if err := s.store.Polys().Replace(p); err != nil {
-		s.error(w, err)
+		return nil
+	})
+	if err != nil {
+		s.pointMutationError(w, err)
 		return
 	}
 
@@ -308,22 +309,15 @@ func (s *Service) addPoints(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p, err := s.store.Polys().Get(id)
-	if err != nil {
-		s.error(w, err)
-		return
-	}
-
-	if !user.Can(Update, p.UserID) {
+	_, err = s.mutatePoly(id, user, func(p *Poly) error {
+		p.Add(pts...)
+		return nil
+	})
+	if errors.Is(err, errPolyUpdateForbidden) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-
-	p.Add(pts...)
-	if err := s.store.Polys().Replace(p); err != nil {
-		s.error(w, err)
-		return
-	}
+	s.error(w, err)
 }
 
 func (s *Service) pingPoint(w http.ResponseWriter, r *http.Request) {

@@ -101,6 +101,35 @@ func TestUpdatePoint(t *testing.T) {
 		}
 	})
 
+	t.Run("concurrent edits to different points persist", func(t *testing.T) {
+		start := make(chan struct{})
+		results := make(chan *httptest.ResponseRecorder, 2)
+		go func() {
+			<-start
+			results <- doPut("/point/"+poly.PolyID+"/0", ownerAuth, `{"x":"10","y":"20","label":"first edit"}`)
+		}()
+		go func() {
+			<-start
+			results <- doPut("/point/"+poly.PolyID+"/1", ownerAuth, `{"x":"30","y":"40","label":"second edit"}`)
+		}()
+		close(start)
+
+		for range 2 {
+			rec := <-results
+			if rec.Code != http.StatusOK {
+				t.Errorf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+			}
+		}
+
+		stored, err := store.Polys().Get(poly.PolyID)
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if stored.Points[0].Label != "first edit" || stored.Points[1].Label != "second edit" {
+			t.Fatalf("expected both edits to persist, got %+v", stored.Points)
+		}
+	})
+
 	for _, tc := range []struct {
 		name string
 		path string
