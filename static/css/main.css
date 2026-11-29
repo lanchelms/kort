@@ -43,15 +43,23 @@ ul {
 
 #logout {
     position: absolute;
-    top: 0px;
-    right: 0px;
+    top: 1px;
+    right: 35px;
     margin: 3px;
+    padding: 0 8px;
     background-color: snow;
+    color: darkslategrey;
+    font-family: valheim;
+    font-size: 13px;
     height: 25px;
-    width: 25px;
+    box-sizing: border-box;
     cursor: pointer;
-    border-radius: 2px;
+    border-radius: 3px;
     border: 1px slategray solid;
+}
+
+#logout:hover {
+    background-color: #f1f1f1;
 }
 
 #login {
@@ -77,7 +85,7 @@ ul {
 #image {
     position: absolute;
     top: 1px;
-    right: 35px;
+    right: 0px;
     margin: 3px;
     background-color: snow;
     height: 25px;

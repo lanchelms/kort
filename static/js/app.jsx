@@ -264,7 +264,7 @@ const App = () => {
     return (
         <div>
             <Cartograph polys={polys} activePoint={activePoint} pingPoints={pingPoints} otherPingPoints={otherPingPoints} getUser={getUser} />
-            <img id="logout" src="images/xmark.svg" onClick={() => clearAuth()} />
+            {bearer && <button type="button" id="logout" title="Log out" onClick={() => clearAuth()}>Logout</button>}
             <Compass />
             {bearer && <Ping {...pingProps} />}
             {bearer && <Sidebar {...sidebarProps}>
