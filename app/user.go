@@ -71,6 +71,36 @@ func (u *User) Can(right AccessRight, owner string) bool {
 	return false
 }
 
+func createUser(store *Store, name, token string) (*User, error) {
+	u := &User{
+		Name:    name,
+		Created: time.Now(),
+		Rights: []AccessRight{
+			Create,
+			Read,
+		},
+	}
+	if err := u.SetToken(token); err != nil {
+		return nil, err
+	}
+
+	return store.Users().New(u)
+}
+
+func setUserRights(store *Store, id string, rights []AccessRight) error {
+	u, err := store.Users().Get(id)
+	if err != nil {
+		return err
+	}
+
+	if rights == nil {
+		rights = []AccessRight{}
+	}
+	u.Rights = rights
+
+	return store.Users().Replace(u)
+}
+
 func AddUser() *cli.Command {
 	return &cli.Command{
 		Name:        "add-user",
@@ -80,22 +110,7 @@ func AddUser() *cli.Command {
 			&cli.StringFlag{Name: "token", Usage: "user token", Required: true},
 		},
 		Action: func(c *cli.Context) error {
-			store := NewStore(c.String("db"), "users", "polys")
-			defer store.Cleanup()
-
-			u := &User{
-				Name:    c.String("name"),
-				Created: time.Now(),
-				Rights: []AccessRight{
-					Create,
-					Read,
-				},
-			}
-			if err := u.SetToken(c.String("token")); err != nil {
-				return err
-			}
-
-			u, err := store.Users().New(u)
+			u, err := addUser(c.String("db"), c.String("name"), c.String("token"))
 			if err != nil {
 				return err
 			}
@@ -119,33 +134,25 @@ func EditPermissions() *cli.Command {
 			&cli.BoolFlag{Name: "delete", Aliases: []string{"d"}, Usage: "user can delete any poly (users can always self-delete)"},
 		},
 		Action: func(c *cli.Context) error {
-			store := NewStore(c.String("db"), "users", "polys")
-			defer store.Cleanup()
-
-			u, err := store.Users().Get(c.String("id"))
-			if err != nil {
-				return err
-			}
-
-			u.Rights = make([]AccessRight, 0)
+			rights := make([]AccessRight, 0)
 
 			if c.Bool("create") {
-				u.Rights = append(u.Rights, Create)
+				rights = append(rights, Create)
 			}
 
 			if c.Bool("read") {
-				u.Rights = append(u.Rights, Read)
+				rights = append(rights, Read)
 			}
 
 			if c.Bool("update") {
-				u.Rights = append(u.Rights, Update)
+				rights = append(rights, Update)
 			}
 
 			if c.Bool("delete") {
-				u.Rights = append(u.Rights, Delete)
+				rights = append(rights, Delete)
 			}
 
-			return store.Users().Replace(u)
+			return editPermissions(c.String("db"), c.String("id"), rights)
 		},
 	}
 }
