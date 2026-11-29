@@ -275,7 +275,7 @@ const Cartograph = ({
                 return { x: Number(pt.x), y: -Number(pt.y) }
             });
             areas.push(new fabric.Polygon(pts, {
-                fill: "#FCFBFB",
+                fill: areaFillColor(poly.points),
                 stroke: "#A9A9A9",
                 strokeWidth: 5.3, // underlaps outline stroke
                 strokeLineJoin: "round",
@@ -319,28 +319,6 @@ const Cartograph = ({
         labelEntriesRef.current = labelEntries;
 
         applyActiveLabel(canvas, activePointRef.current);
-
-        // Once added to canvas, we can examine object intersections
-        // Clip smaller objects out of bigger objects when intersecting
-        areas.toReversed().forEach((poly, i, others) => {
-            let under = others.slice(i + 1).find((other) => {
-                if (other === undefined) return false;
-
-                // rough intersection in fabric.js first
-                if (poly.isContainedWithinObject(other, true)) {
-                    // fine intersection in polygons.js to confirm
-                    return intersect(poly.points, other.points).length > 0;
-                };
-            });
-
-            if (under === undefined) return;
-
-            poly.fill = noFill;
-            poly.absolutePositioned = true;
-            poly.inverted = true;
-            poly.objectCaching = false;
-            under.clipPath = poly;
-        });
 
         // Insert into the polyObjects state.
         // This tracks objects so we can remove them before beginning
@@ -405,7 +383,7 @@ const Cartograph = ({
         }
 
         const stroke = biomeColor(drawBiome);
-        const fill = "#FCFBFB";
+        const fill = biomeFillColors[drawBiome] || defaultAreaFill;
         const pts = drawPoints.map((pt) => ({ x: Number(pt.x), y: -Number(pt.y) }));
         const created = [];
 

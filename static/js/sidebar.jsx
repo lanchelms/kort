@@ -45,7 +45,7 @@ const Sidebar = ({
     const [ptX, setPtX] = React.useState("");
     const [ptY, setPtY] = React.useState("");
     const [ptLabel, setPtLabel] = React.useState("");
-    const [ptBiome, setPtBiome] = React.useState("ocean");
+    const [ptBiome, setPtBiome] = React.useState("");
     const [bulkBiomeDirty, setBulkBiomeDirty] = React.useState(false);
     const [editError, setEditError] = React.useState("");
 
@@ -69,7 +69,7 @@ const Sidebar = ({
             setPtY("");
             setPtLabel("");
             if (validSelected.length === 0) {
-                setPtBiome("ocean");
+                setPtBiome("");
             }
         }
     }, [editing]);
@@ -80,7 +80,7 @@ const Sidebar = ({
 
         if (validSelected.length === 0) {
             setBulkBiomeDirty(false);
-            setPtBiome("ocean");
+            setPtBiome("");
             return;
         }
 
