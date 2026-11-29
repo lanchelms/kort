@@ -187,6 +187,12 @@ ul {
     justify-content: space-between;
 }
 
+#buttonrow :is(input[type=submit], button) {
+    padding: 0;
+    line-height: normal;
+    text-align: center;
+}
+
 #sidebarshrink {
     left: 225px;
     position: absolute;
