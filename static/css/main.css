@@ -67,6 +67,13 @@ ul {
     margin-left: 5px;
 }
 
+#loginerror {
+    color: indianred;
+    font-family: "ptserif";
+    font-size: 12px;
+    margin-top: 4px;
+}
+
 #image {
     position: absolute;
     top: 1px;
@@ -225,8 +232,11 @@ select {
     padding-left: 3px;
 }
 
-#token {
-    width: 200px;
+#username,
+#password {
+    width: 140px;
+    margin-right: 10px;
+    font-family: "ptserif";
 }
 
 input:required:invalid {

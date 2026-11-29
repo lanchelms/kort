@@ -54,6 +54,45 @@ func (s *Service) auth(next http.Handler) http.Handler {
 	})
 }
 
+type LoginRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+type LoginResponse struct {
+	Token string `json:"token"`
+}
+
+func (s *Service) login(w http.ResponseWriter, r *http.Request) {
+	var req LoginRequest
+	if err := s.decode(r, &req); err != nil {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+
+	if req.Username == "" || req.Password == "" {
+		http.Error(w, "invalid username or password", http.StatusUnauthorized)
+		return
+	}
+
+	users, err := s.store.Users().List()
+	if err != nil {
+		s.error(w, err)
+		return
+	}
+
+	for _, u := range users {
+		if u.Name == req.Username && u.VerifyToken(req.Password) == nil {
+			s.encode(w, LoginResponse{
+				Token: EncodeBearer(u.UserID, req.Password),
+			}, nil)
+			return
+		}
+	}
+
+	http.Error(w, "invalid username or password", http.StatusUnauthorized)
+}
+
 func (s *Service) encode(w http.ResponseWriter, v any, err error) {
 	if err != nil {
 		s.error(w, err)

@@ -67,6 +67,8 @@ func NewRouter(svc *Service) *Router {
 			middleware.Logger,
 		)
 
+		r.Post("/login", svc.login)
+
 		r.Route("/polys", func(r chi.Router) {
 			r.Get("/", svc.getPolys)
 		})

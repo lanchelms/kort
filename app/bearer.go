@@ -33,11 +33,15 @@ func DecodeBearer(bearer string) (*Bearer, error) {
 	return &out, nil
 }
 
-func NewBearer(id, token string) string {
+func EncodeBearer(id, token string) string {
 	b, _ := json.Marshal(Bearer{
 		UserID: id,
 		Token:  token,
 	})
 
-	return "Bearer " + base64.StdEncoding.EncodeToString(b)
+	return base64.StdEncoding.EncodeToString(b)
+}
+
+func NewBearer(id, token string) string {
+	return "Bearer " + EncodeBearer(id, token)
 }

@@ -10,6 +10,7 @@ const App = () => {
     const [users, setUsers] = React.useState();
     const [userId, setUserId] = React.useState();
     const [pointStream, setPointStream] = React.useState();
+    const [loginError, setLoginError] = React.useState("");
 
     const headers = { "Content-Type": "application/json" }
     if (bearer) {
@@ -67,14 +68,36 @@ const App = () => {
 
     function handleLoginSubmit(e) {
         e.preventDefault();
+        setLoginError("");
 
         const data = new FormData(e.target);
-        const token = data.get("token");
+        const username = (data.get("username") || "").trim();
+        const password = data.get("password") || "";
 
-        if (token) {
-            localStorage.setItem("token", token.trim());
-            setBearer(token.trim());
+        if (!username || !password) {
+            setLoginError("Username and password required");
+            return;
         }
+
+        fetch("/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: username, password: password }),
+        }).then(res => {
+            if (!res.ok) {
+                setLoginError("Invalid username or password");
+                return;
+            }
+
+            return res.json();
+        }).then(json => {
+            if (!json || !json.token) return;
+
+            localStorage.setItem("token", json.token);
+            setBearer(json.token);
+        }).catch(() => {
+            setLoginError("Login failed");
+        });
     }
 
     React.useEffect(() => {
@@ -214,10 +237,13 @@ const App = () => {
             {!bearer &&
                 <div id="login">
                     <form id="loginform" onSubmit={handleLoginSubmit}>
-                        <label htmlFor="token">Token</label>
-                        <input id="token" name="token" type="text" autoComplete="off" />
+                        <label htmlFor="username">Username</label>
+                        <input id="username" name="username" type="text" autoComplete="username" />
+                        <label htmlFor="password">Password</label>
+                        <input id="password" name="password" type="password" autoComplete="current-password" />
                         <input type="submit" value="Login" />
                     </form>
+                    {loginError && <div id="loginerror">{loginError}</div>}
                 </div>}
             {isLoading && <div id="loading"><span className="loader"></span></div>}
         </div>
