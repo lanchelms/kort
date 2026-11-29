@@ -4,8 +4,8 @@ import (
 	"mime"
 	"net/http"
 
-	"github.com/go-chi/chi/middleware"
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 )
 
 var _ = mime.AddExtensionType(".force", "force-init-mime")
