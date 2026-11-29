@@ -12,21 +12,42 @@ const App = () => {
     const [pointStream, setPointStream] = React.useState();
     const [editing, setEditing] = React.useState(null);
     const [selected, setSelected] = React.useState([]);
+    const [drawKind, setDrawKind] = React.useState("");
+    const [drawPoints, setDrawPoints] = React.useState([]);
+    const [drawBiome, setDrawBiome] = React.useState("");
+    const [drawLabel, setDrawLabel] = React.useState("");
+    const [drawError, setDrawError] = React.useState("");
+    const [drawSaving, setDrawSaving] = React.useState(false);
 
     const headers = { "Content-Type": "application/json" }
     if (bearer) {
         headers["Authorization"] = `Bearer ${bearer}`;
     }
 
+    function cancelDrawing() {
+        setDrawKind("");
+        setDrawPoints([]);
+        setDrawLabel("");
+        setDrawError("");
+        setDrawSaving(false);
+    }
+
     React.useEffect(() => {
-        setEditing(null);
+        setEditing(prev => (prev && prev.polyId === activePolyId) ? prev : null);
         setSelected([]);
     }, [activePolyId]);
+
+    React.useEffect(() => {
+        if (editing || selected.length > 0) {
+            cancelDrawing();
+        }
+    }, [editing, selected]);
 
     React.useEffect(() => {
         if (!bearer) {
             setEditing(null);
             setSelected([]);
+            cancelDrawing();
         }
         if (bearer === undefined) return;
         const tokenStorage = localStorage.getItem("token");
@@ -141,7 +162,7 @@ const App = () => {
     function create(point, kind) {
         let update = {
             kind: kind,
-            points: [point],
+            points: Array.isArray(point) ? point : [point],
         };
 
         return fetch("/poly", { body: JSON.stringify(update), method: "POST", headers: headers }
@@ -154,7 +175,7 @@ const App = () => {
         }).then(json => {
             update.id = json.id;
             update.userId = userId;
-            setPolys([...polys, update]);
+            setPolys(prev => [...(prev || []), update]);
             setActivePolyId(json.id);
         });
     }
@@ -256,6 +277,130 @@ const App = () => {
         return filtered;
     }
 
+    function handleSelectPoint(polyId, index, point) {
+        setActivePoint(Object.assign({}, point, { polyId: polyId, index: index }));
+        if (bearer) {
+            setActivePolyId(polyId);
+        }
+    }
+
+    function handleEditPoint(polyId, index, point) {
+        if (!bearer) return;
+        cancelDrawing();
+        setSelected([]);
+        setActivePolyId(polyId);
+        setActivePoint(Object.assign({}, point, { polyId: polyId, index: index }));
+        setEditing({ polyId: polyId, index: index, point: point });
+    }
+
+    function startDrawing(kind, biome, label) {
+        setEditing(null);
+        setSelected([]);
+        setDrawError("");
+        setDrawPoints([]);
+        setDrawBiome(biome || "");
+        setDrawLabel(kind === "marker" ? (label || "") : "");
+        setDrawSaving(false);
+        setDrawKind(kind || "outline");
+    }
+
+    function addDrawPoint(x, y) {
+        const sx = String(x);
+        const sy = String(y);
+        setDrawError("");
+        if (drawKind === "marker") {
+            setDrawPoints([{ x: sx, y: sy }]);
+            return;
+        }
+        setDrawPoints(prev => {
+            const last = prev[prev.length - 1];
+            if (last && last.x === sx && last.y === sy) return prev;
+            return [...prev, { x: sx, y: sy }];
+        });
+    }
+
+    function undoDrawPoint() {
+        setDrawError("");
+        setDrawPoints(prev => prev.slice(0, -1));
+    }
+
+    const canFinishDraw = !drawSaving && (
+        (drawKind === "outline" && drawPoints.length >= 3) ||
+        (drawKind === "track" && drawPoints.length >= 2) ||
+        (drawKind === "marker" && drawPoints.length >= 1 && drawLabel.trim().length > 0)
+    );
+
+    function finishDrawing() {
+        if (!canFinishDraw) return;
+        setDrawSaving(true);
+        setDrawError("");
+
+        let pts;
+        if (drawKind === "marker") {
+            pts = [{
+                x: drawPoints[0].x,
+                y: drawPoints[0].y,
+                label: drawLabel.trim(),
+                biome: drawBiome,
+            }];
+        } else {
+            pts = drawPoints.map(pt => ({
+                x: pt.x,
+                y: pt.y,
+                biome: drawBiome,
+            }));
+            if (drawKind === "outline") {
+                const first = pts[0];
+                const last = pts[pts.length - 1];
+                if (first.x !== last.x || first.y !== last.y) {
+                    pts.push({ x: first.x, y: first.y, biome: drawBiome });
+                }
+            }
+        }
+
+        const kind = drawKind;
+        create(pts, kind)
+            .then(() => {
+                cancelDrawing();
+            })
+            .catch(err => {
+                setDrawSaving(false);
+                setDrawError(err.message || ("Failed to save " + kind));
+            });
+    }
+
+    React.useEffect(() => {
+        if (!drawKind) return;
+
+        function onKeyDown(e) {
+            if (e.key === "Escape") {
+                e.preventDefault();
+                cancelDrawing();
+                return;
+            }
+
+            const tag = e.target && e.target.tagName;
+            if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON") {
+                if (e.key === "Enter" && tag === "INPUT" && canFinishDraw) {
+                    e.preventDefault();
+                    finishDrawing();
+                }
+                return;
+            }
+
+            if (e.key === "Backspace" || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z")) {
+                e.preventDefault();
+                undoDrawPoint();
+            } else if (e.key === "Enter" && canFinishDraw) {
+                e.preventDefault();
+                finishDrawing();
+            }
+        }
+
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [drawKind, drawPoints, drawBiome, drawLabel, drawSaving]);
+
     const polyListProps = {
         activePolyId,
         setActivePolyId,
@@ -281,6 +426,19 @@ const App = () => {
         setEditing,
         selected,
         setSelected,
+        drawKind,
+        drawPoints,
+        drawBiome,
+        setDrawBiome,
+        drawLabel,
+        setDrawLabel,
+        drawError,
+        drawSaving,
+        canFinishDraw,
+        startDrawing,
+        undoDrawPoint,
+        finishDrawing,
+        cancelDrawing,
     }
 
     const pingProps = {
@@ -292,7 +450,21 @@ const App = () => {
 
     return (
         <div>
-            <Cartograph polys={polys} activePoint={activePoint} pingPoints={pingPoints} otherPingPoints={otherPingPoints} getUser={getUser} />
+            <Cartograph
+                polys={polys}
+                activePoint={activePoint}
+                pingPoints={pingPoints}
+                otherPingPoints={otherPingPoints}
+                getUser={getUser}
+                onSelectPoint={handleSelectPoint}
+                onEditPoint={bearer ? handleEditPoint : undefined}
+                drawKind={drawKind}
+                drawPoints={drawPoints}
+                drawBiome={drawBiome}
+                drawLabel={drawLabel}
+                onAddDrawPoint={addDrawPoint}
+                onFinishDraw={finishDrawing}
+            />
             <img id="logout" src="images/xmark.svg" onClick={(e) => { localStorage.removeItem("token"); setPolys(); setBearer(); }} />
             <Compass />
             {bearer && <Ping {...pingProps} />}

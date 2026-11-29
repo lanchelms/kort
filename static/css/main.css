@@ -155,6 +155,20 @@ ul {
     background-color: rgba(255, 228, 196, 0.45);
 }
 
+#pointform.drawing {
+    background-color: rgba(32, 178, 170, 0.14);
+}
+
+.drawhint {
+    font-size: 16px;
+    color: darkslategrey;
+}
+
+.drawsubhint {
+    font-size: 11px;
+    color: slategray;
+}
+
 .formerror {
     color: indianred;
     font-size: 12px;
@@ -208,7 +222,8 @@ ul {
     margin-right: 10px;
 }
 
-#label {
+#label,
+.drawlabel {
     width: 150px;
 }
 
@@ -231,7 +246,8 @@ select {
     font-family: inherit;
 }
 
-#biome {
+#biome,
+.drawbiome {
     width: 142px;
     padding-left: 3px;
 }
@@ -260,7 +276,7 @@ input[type=submit] {
     background-color: snow;
     border-radius: 5px;
     height: 30px;
-    width: 75px;
+    width: 70px;
     cursor: pointer;
     line-height: 30px;
 }
@@ -315,9 +331,33 @@ form:invalid .append-btn {
 }
 
 .cancel-btn:focus,
-.cancel-btn:hover {
+.cancel-btn:hover,
+.draw-action-btn:focus:not(:disabled),
+.draw-action-btn:hover:not(:disabled) {
     color: darkslategray;
     background-color: #f1f1f1;
+}
+
+.drawbuttons {
+    gap: 5px;
+}
+
+.draw-action-btn {
+    flex: 1;
+    color: lightslategray;
+    border: 1px slategray solid;
+    background-color: snow;
+    border-radius: 5px;
+    height: 30px;
+    cursor: pointer;
+    font-size: 14px;
+    font-family: inherit;
+}
+
+.draw-action-btn:disabled {
+    color: lightgray;
+    border-color: lightgray;
+    cursor: default;
 }
 
 .polyitem {
