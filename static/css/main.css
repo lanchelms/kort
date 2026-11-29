@@ -224,8 +224,7 @@ ul {
 
 #x,
 #y {
-    width: 50px;
-    margin-right: 10px;
+    width: 75px;
 }
 
 #label,
@@ -241,6 +240,11 @@ input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {
     -webkit-appearance: none;
     margin: 0;
+}
+
+input[type=number] {
+    -moz-appearance: textfield;
+    appearance: textfield;
 }
 
 input,
