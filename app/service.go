@@ -199,14 +199,20 @@ func (s *Service) deletePoint(w http.ResponseWriter, r *http.Request) {
 		if offset < 0 || offset >= len(p.Points) {
 			return errPointNotFound
 		}
+		if len(p.Points) == 1 && !user.Can(Delete, p.UserID) {
+			return errPolyUpdateForbidden
+		}
 		p.Delete(offset)
+		if len(p.Points) == 0 {
+			return ErrDelete
+		}
 		return nil
 	})
 	if errors.Is(err, errPolyUpdateForbidden) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if errors.Is(err, errPointNotFound) {
+	if errors.Is(err, ErrNotFound) || errors.Is(err, errPointNotFound) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}

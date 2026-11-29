@@ -1,11 +1,16 @@
 package app
 
 import (
+	"errors"
 	"strconv"
 
 	"github.com/vmihailenco/msgpack/v5"
 	bolt "go.etcd.io/bbolt"
 )
+
+// ErrDelete tells Object.Mutate to delete the object in the same transaction
+// and return (zero, nil).
+var ErrDelete = errors.New("delete")
 
 type Identifiable[T any] interface {
 	ID() string
@@ -60,13 +65,20 @@ func (o *Object[T]) Replace(obj T) error {
 	})
 }
 
+// Mutate reads, updates, and persists the object with id in one Bolt transaction.
+// If mutate returns ErrDelete, the key is deleted and Mutate returns (zero, nil).
 func (o *Object[T]) Mutate(id string, mutate func(T) (T, error)) (T, error) {
-	var obj T
+	var obj, zero T
 	err := o.db.Update(func(tx *bolt.Tx) error {
-		if err := o.read(tx, id, &obj); err != nil {
+		bucket, err := o.read(tx, id, &obj)
+		if err != nil {
 			return err
 		}
 		updated, err := mutate(obj)
+		if errors.Is(err, ErrDelete) {
+			obj = zero
+			return bucket.Delete(Key(id))
+		}
 		if err != nil {
 			return err
 		}
@@ -76,10 +88,9 @@ func (o *Object[T]) Mutate(id string, mutate func(T) (T, error)) (T, error) {
 		if err != nil {
 			return err
 		}
-		return tx.Bucket(Key(o.bucket)).Put(Key(id), b)
+		return bucket.Put(Key(id), b)
 	})
 	if err != nil {
-		var zero T
 		return zero, err
 	}
 	return obj, nil
@@ -88,22 +99,23 @@ func (o *Object[T]) Mutate(id string, mutate func(T) (T, error)) (T, error) {
 func (o *Object[T]) Get(id string) (T, error) {
 	var obj T
 	err := o.db.View(func(tx *bolt.Tx) error {
-		return o.read(tx, id, &obj)
+		_, err := o.read(tx, id, &obj)
+		return err
 	})
 	return obj, err
 }
 
-func (o *Object[T]) read(tx *bolt.Tx, id string, obj *T) error {
+func (o *Object[T]) read(tx *bolt.Tx, id string, obj *T) (*bolt.Bucket, error) {
 	bucket := tx.Bucket(Key(o.bucket))
 	if bucket == nil {
-		return ErrNoBucket
+		return nil, ErrNoBucket
 	}
 
 	b := bucket.Get(Key(id))
 	if b == nil {
-		return ErrNotFound
+		return nil, ErrNotFound
 	}
-	return msgpack.Unmarshal(b, obj)
+	return bucket, msgpack.Unmarshal(b, obj)
 }
 
 func (o *Object[T]) List() ([]T, error) {
