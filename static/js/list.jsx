@@ -30,7 +30,7 @@ const PolyList = ({ polys, activePolyId, setActivePolyId, activePoint, setActive
     }
 
     let items = polys.filter(poly => {
-        return poly.points.length > 1 || poly.id === newest.id;
+        return poly.points.length > 1 || (poly.kind === "marker" && poly.points.length > 0) || poly.id === newest.id;
     }).toSorted((a, b) => {
         const an = Number(a.id);
         const bn = Number(b.id);
