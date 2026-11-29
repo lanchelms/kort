@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/bmhatfield/kort/app"
+	"github.com/stretchr/testify/require"
 )
 
 func TestKortIntegration(t *testing.T) {
@@ -47,10 +47,10 @@ func TestKortIntegration(t *testing.T) {
 			for _, user := range listed {
 				usersByID[user.UserID] = user
 			}
-			assertKortEqual(t, "users returned by the list", usersByID, map[string]app.User{
+			require.Equal(t, map[string]app.User{
 				mapperID: mapper,
 				ownerID:  owner,
-			})
+			}, usersByID, "users returned by the list")
 		})
 
 		t.Run("read a newly created polygon by ID and in the public list", func(t *testing.T) {
@@ -59,7 +59,7 @@ func TestKortIntegration(t *testing.T) {
 			poly := kort.readPoly(t, polyID, auth, id, initial)
 			var listed []app.Poly
 			kort.request(t, http.MethodGet, "/polys", "", nil, http.StatusOK, &listed)
-			assertKortEqual(t, "public polygon list", listed, []app.Poly{poly})
+			require.Equal(t, []app.Poly{poly}, listed, "public polygon list")
 		})
 	})
 
@@ -78,7 +78,7 @@ func TestKortIntegration(t *testing.T) {
 			edited := app.Point{X: -55, Y: 65, Label: "pier", Biome: app.Ocean}
 			var got app.Point
 			kort.request(t, http.MethodPut, "/point/"+polyID+"/2", auth, edited, http.StatusOK, &got)
-			assertKortEqual(t, "point update response", got, edited)
+			require.Equal(t, edited, got, "point update response")
 			kort.readPoly(t, polyID, auth, id, app.Points{initial[0], initial[1], edited})
 		})
 
@@ -90,7 +90,7 @@ func TestKortIntegration(t *testing.T) {
 			want[2].Biome = app.BlackForest
 			var got app.Points
 			kort.request(t, http.MethodPatch, "/points/"+polyID+"/biome", auth, change, http.StatusOK, &got)
-			assertKortEqual(t, "biome update response", got, want)
+			require.Equal(t, want, got, "biome update response")
 			kort.readPoly(t, polyID, auth, id, want)
 		})
 
@@ -133,7 +133,7 @@ func TestKortIntegration(t *testing.T) {
 			kort.readUser(t, mapperID, mapperAuth, "mapper", []app.AccessRight{app.Create, app.Read, app.Update})
 			var got app.Point
 			kort.request(t, http.MethodPut, path, mapperAuth, edited, http.StatusOK, &got)
-			assertKortEqual(t, "point update response", got, edited)
+			require.Equal(t, edited, got, "point update response")
 			kort.readPoly(t, polyID, ownerAuth, ownerID, app.Points{edited, initial[1], initial[2]})
 		})
 	})
@@ -198,7 +198,7 @@ func (k kortFixture) readPoly(t *testing.T, id, auth, owner string, points app.P
 	if got.PolyID != id || got.UserID != owner || got.Kind != app.Outline || got.Created.IsZero() {
 		t.Fatalf("unexpected polygon metadata for polygon %q owned by %q: %+v", id, owner, got)
 	}
-	assertKortEqual(t, "polygon points", got.Points, []app.Point(points))
+	require.Equal(t, []app.Point(points), got.Points, "polygon points")
 	return got
 }
 func (k kortFixture) readUser(t *testing.T, id, auth, name string, rights []app.AccessRight) app.User {
@@ -208,7 +208,7 @@ func (k kortFixture) readUser(t *testing.T, id, auth, name string, rights []app.
 	if got.UserID != id || got.Name != name {
 		t.Fatalf("user = %+v, want ID %q and name %q", got, id, name)
 	}
-	assertKortEqual(t, "user rights", got.Rights, rights)
+	require.Equal(t, rights, got.Rights, "user rights")
 	return got
 }
 
@@ -278,12 +278,5 @@ func (k kortFixture) request(t *testing.T, method, path, auth string, body any, 
 		if err := json.Unmarshal(data, result); err != nil {
 			t.Fatalf("decode %s %s response: %v (%s)", method, path, err, data)
 		}
-	}
-}
-
-func assertKortEqual(t *testing.T, label string, got, want any) {
-	t.Helper()
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("%s = %+v, want %+v", label, got, want)
 	}
 }
