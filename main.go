@@ -1,9 +1,13 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/bmhatfield/kort/app"
 	"github.com/urfave/cli/v2"
@@ -25,10 +29,30 @@ func main() {
 			store := app.NewStore(c.String("db"), "users", "polys")
 			defer store.Cleanup()
 
-			router := app.NewRouter(app.NewService(store))
+			if admin, err := app.StartAdminServer(c.String("db"), store); err != nil {
+				log.Printf("Warning: live CLI user management disabled (%v)", err)
+			} else {
+				defer admin.Close()
+			}
 
-			log.Printf("Listening on %s...", c.String("listen"))
-			return http.ListenAndServe(c.String("listen"), router.Mux())
+			router := app.NewRouter(app.NewService(store))
+			srv := &http.Server{
+				Addr:    c.String("listen"),
+				Handler: router.Mux(),
+			}
+
+			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+			go func() {
+				<-ctx.Done()
+				_ = srv.Close()
+			}()
+
+			log.Printf("Listening on %s...", srv.Addr)
+			if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				return err
+			}
+			return nil
 		},
 	}
 

@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"log"
+	"time"
 
 	bolt "go.etcd.io/bbolt"
 )
@@ -39,8 +40,11 @@ func (s *Store) Polys() *Object[*Poly] {
 }
 
 func NewStore(path string, buckets ...string) *Store {
-	db, err := bolt.Open(path, 0o600, nil)
+	db, err := bolt.Open(path, 0o600, &bolt.Options{Timeout: time.Second})
 	if err != nil {
+		if errors.Is(err, bolt.ErrTimeout) {
+			log.Fatalf("%v: database %q is locked by another process; another kort server or tool may be holding the lock, or admin socket %q is unavailable", err, path, adminSocketPath(path))
+		}
 		log.Fatal(err)
 	}
 
