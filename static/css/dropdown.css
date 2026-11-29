@@ -5,7 +5,7 @@
     font-family: inherit;
     border: none;
     height: 30px;
-    width: 75px;
+    width: 60px;
     border: 1px slategray solid;
     border-radius: 5px;
     cursor: pointer;
@@ -24,7 +24,7 @@
     background-color: #f1f1f1;
     box-shadow: 0px 8px 16px 0px rgba(0, 0, 0, 0.2);
     z-index: 1;
-    width: 75px;
+    width: 68px;
 }
 
 .dropdown-menu li {
@@ -42,7 +42,9 @@
 /* form:valid>.dropdown:hover .dropdown-menu */
 
 form:valid .dropbtn:focus+ul.dropdown-menu,
-form:valid .dropbtn:active+ul.dropdown-menu {
+form:valid .dropbtn:active+ul.dropdown-menu,
+.draw-dropdown .dropbtn:focus+ul.dropdown-menu,
+.draw-dropdown .dropbtn:active+ul.dropdown-menu {
     display: block;
 }
 
@@ -50,11 +52,16 @@ ul.dropdown-menu:active {
     display: block;
 }
 
-form:valid .dropdown:hover .dropbtn {
+.draw-dropdown .dropdown-menu {
+    right: 0;
+}
+
+form:valid .dropdown:hover .dropbtn,
+.draw-dropdown:hover .dropbtn {
     background-color: white;
 }
 
-form:invalid .dropbtn {
+form:invalid .dropdown:not(.draw-dropdown) .dropbtn {
     background-color: rgb(255, 229, 226);
     border-color: rgb(236, 187, 182);
     color: lightgray;

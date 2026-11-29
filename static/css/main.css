@@ -141,13 +141,38 @@ ul {
     padding-top: 10px;
     padding-left: 5px;
     padding-bottom: 5px;
-    height: 150px;
+    min-height: 150px;
     font-size: 18px;
     display: flex;
     flex-direction: column;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: space-between;
     width: 205px;
+    border-radius: 5px;
+}
+
+#pointform.editing {
+    background-color: rgba(255, 228, 196, 0.45);
+}
+
+#pointform.drawing {
+    background-color: rgba(32, 178, 170, 0.14);
+}
+
+.drawhint {
+    font-size: 16px;
+    color: darkslategrey;
+}
+
+.drawsubhint {
+    font-size: 11px;
+    color: slategray;
+}
+
+.formerror {
+    color: indianred;
+    font-size: 12px;
+    margin-top: 4px;
 }
 
 #pointrow {
@@ -197,7 +222,8 @@ ul {
     margin-right: 10px;
 }
 
-#label {
+#label,
+.drawlabel {
     width: 150px;
 }
 
@@ -220,7 +246,8 @@ select {
     font-family: inherit;
 }
 
-#biome {
+#biome,
+.drawbiome {
     width: 142px;
     padding-left: 3px;
 }
@@ -249,7 +276,7 @@ input[type=submit] {
     background-color: snow;
     border-radius: 5px;
     height: 30px;
-    width: 75px;
+    width: 70px;
     cursor: pointer;
     line-height: 30px;
 }
@@ -271,7 +298,10 @@ input:focus {
 
 .append-btn:disabled,
 .append-btn:disabled:hover {
-    color: ghostwhite;
+    color: lightgray;
+    border-color: lightgray;
+    background-color: snow;
+    cursor: default;
 }
 
 .append-btn:active {
@@ -284,6 +314,49 @@ form:invalid .append-btn {
     border-style: solid;
     background-color: rgb(255, 229, 226);
     color: lightgray;
+    cursor: default;
+}
+
+.cancel-btn {
+    color: lightslategray;
+    border: 1px slategray solid;
+    background-color: snow;
+    border-radius: 5px;
+    height: 30px;
+    width: 75px;
+    cursor: pointer;
+    font-size: inherit;
+    font-family: inherit;
+    line-height: 28px;
+}
+
+.cancel-btn:focus,
+.cancel-btn:hover,
+.draw-action-btn:focus:not(:disabled),
+.draw-action-btn:hover:not(:disabled) {
+    color: darkslategray;
+    background-color: #f1f1f1;
+}
+
+.drawbuttons {
+    gap: 5px;
+}
+
+.draw-action-btn {
+    flex: 1;
+    color: lightslategray;
+    border: 1px slategray solid;
+    background-color: snow;
+    border-radius: 5px;
+    height: 30px;
+    cursor: pointer;
+    font-size: 14px;
+    font-family: inherit;
+}
+
+.draw-action-btn:disabled {
+    color: lightgray;
+    border-color: lightgray;
     cursor: default;
 }
 
@@ -340,6 +413,36 @@ form:invalid .append-btn {
     text-transform: capitalize;
 }
 
+#bulkrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 15px;
+    color: darkslategrey;
+}
+
+.bulkall-btn {
+    border: 1px slategray solid;
+    background-color: snow;
+    color: lightslategray;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.bulkall-btn:hover:not(:disabled) {
+    color: darkslategray;
+    background-color: #f1f1f1;
+}
+
+.bulkall-btn:disabled {
+    color: lightgray;
+    border-color: lightgray;
+    cursor: default;
+}
+
 .pointset {
     font-size: 0.6em;
     display: block;
@@ -351,10 +454,20 @@ form:invalid .append-btn {
 
 .pointitem {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
+    align-items: center;
+    gap: 3px;
     border-radius: 2px;
     margin-top: 2px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.pointcheck {
+    width: 11px;
+    height: 11px;
+    margin: 0 0 0 2px;
+    border: none;
+    flex-shrink: 0;
     cursor: pointer;
 }
 
@@ -366,18 +479,36 @@ form:invalid .append-btn {
     background-color: lightseagreen !important;
 }
 
+.editingpoint {
+    outline: 1px solid darkslategray;
+}
+
+.selectedpoint {
+    box-shadow: inset 2px 0 0 steelblue;
+}
+
 .pointxy {
-    padding-left: 3px;
+    padding-left: 1px;
+    white-space: nowrap;
 }
 
 .pointlabel {
-    width: 108px;
+    flex: 1;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
     text-align: center;
     text-transform: capitalize;
 }
 
+.pointactions {
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.pointedit,
 .pointdel {
     background-color: lightgray;
     padding: 1px;
@@ -386,6 +517,7 @@ form:invalid .append-btn {
     border-radius: 2px;
 }
 
+.pointedit:hover,
 .pointdel:hover {
     background-color: moccasin;
     cursor: pointer;

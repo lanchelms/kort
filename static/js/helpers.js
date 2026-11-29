@@ -12,7 +12,7 @@ const biomeColors = {
 };
 
 function biomeColor(name) {
-    return biomeColors[name];
+    return biomeColors[name] || biomeColors[undefined];
 };
 
 function distance(p1, p2) {
