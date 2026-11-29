@@ -282,7 +282,10 @@ input:focus {
 
 .append-btn:disabled,
 .append-btn:disabled:hover {
-    color: ghostwhite;
+    color: lightgray;
+    border-color: lightgray;
+    background-color: snow;
+    cursor: default;
 }
 
 .append-btn:active {
@@ -370,6 +373,36 @@ form:invalid .append-btn {
     text-transform: capitalize;
 }
 
+#bulkrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 15px;
+    color: darkslategrey;
+}
+
+.bulkall-btn {
+    border: 1px slategray solid;
+    background-color: snow;
+    color: lightslategray;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.bulkall-btn:hover:not(:disabled) {
+    color: darkslategray;
+    background-color: #f1f1f1;
+}
+
+.bulkall-btn:disabled {
+    color: lightgray;
+    border-color: lightgray;
+    cursor: default;
+}
+
 .pointset {
     font-size: 0.6em;
     display: block;
@@ -386,6 +419,16 @@ form:invalid .append-btn {
     border-radius: 2px;
     margin-top: 2px;
     cursor: pointer;
+    user-select: none;
+}
+
+.pointcheck {
+    width: 11px;
+    height: 11px;
+    margin: 0 0 0 2px;
+    border: none;
+    flex-shrink: 0;
+    cursor: pointer;
 }
 
 .pointitem:hover {
@@ -400,8 +443,12 @@ form:invalid .append-btn {
     outline: 1px solid darkslategray;
 }
 
+.selectedpoint {
+    box-shadow: inset 2px 0 0 steelblue;
+}
+
 .pointxy {
-    padding-left: 3px;
+    padding-left: 1px;
     white-space: nowrap;
 }
 

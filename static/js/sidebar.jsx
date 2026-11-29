@@ -1,4 +1,18 @@
-const Sidebar = ({ children, create, append, update, polys, activePolyId, setActivePoint, editing, setEditing }) => {
+const MIXED_BIOME = "__mixed__";
+const biomeOptions = [
+    ["", "None"],
+    ["meadows", "Meadows"],
+    ["forest", "Black Forest"],
+    ["swamp", "Swamp"],
+    ["mountain", "Mountain"],
+    ["ocean", "Ocean"],
+    ["plains", "Plains"],
+    ["mistlands", "Mistlands"],
+    ["north", "Deep North"],
+    ["ashlands", "Ashlands"],
+];
+
+const Sidebar = ({ children, create, append, update, updateBiome, polys, activePolyId, setActivePoint, editing, setEditing, selected, setSelected }) => {
     const sidebarOpenKey = "sidebar-open";
     const sidebarInit = localStorage.getItem(sidebarOpenKey);
     const [sidebarOpen, setSidebarOpen] = React.useState((sidebarInit === null || sidebarInit === 'true'));
@@ -6,11 +20,19 @@ const Sidebar = ({ children, create, append, update, polys, activePolyId, setAct
     const [ptY, setPtY] = React.useState("");
     const [ptLabel, setPtLabel] = React.useState("");
     const [ptBiome, setPtBiome] = React.useState("ocean");
+    const [bulkBiomeDirty, setBulkBiomeDirty] = React.useState(false);
     const [editError, setEditError] = React.useState("");
+
+    const activePoly = polys ? polys.find(poly => poly.id === activePolyId) : null;
+    const pointCount = activePoly ? activePoly.points.length : 0;
+    const validSelected = selected.filter(i => i >= 0 && i < pointCount);
+    const isBulk = !editing && validSelected.length > 0;
+    const allSelected = pointCount > 0 && validSelected.length === pointCount;
 
     React.useEffect(() => {
         setEditError("");
         if (editing) {
+            setBulkBiomeDirty(false);
             setPtX(String(editing.point.x));
             setPtY(String(editing.point.y));
             setPtLabel(editing.point.label || "");
@@ -19,9 +41,27 @@ const Sidebar = ({ children, create, append, update, polys, activePolyId, setAct
             setPtX("");
             setPtY("");
             setPtLabel("");
-            setPtBiome("ocean");
+            if (validSelected.length === 0) {
+                setPtBiome("ocean");
+            }
         }
     }, [editing]);
+
+    React.useEffect(() => {
+        setEditError("");
+        if (editing) return;
+
+        if (validSelected.length === 0) {
+            setBulkBiomeDirty(false);
+            setPtBiome("ocean");
+            return;
+        }
+
+        if (!bulkBiomeDirty && activePoly) {
+            const biomes = new Set(validSelected.map(i => activePoly.points[i].biome || ""));
+            setPtBiome(biomes.size === 1 ? Array.from(biomes)[0] : MIXED_BIOME);
+        }
+    }, [selected, activePolyId]);
 
     function labelMatch(point, search) {
         return point.label.toLowerCase().includes(search.toLowerCase());
@@ -62,6 +102,15 @@ const Sidebar = ({ children, create, append, update, polys, activePolyId, setAct
     function handleFormSubmit(e) {
         e.preventDefault();
 
+        if (isBulk) {
+            if (ptBiome === MIXED_BIOME) return;
+            setEditError("");
+            updateBiome(activePolyId, validSelected, ptBiome)
+                .then(() => { setSelected([]); })
+                .catch(err => { setEditError(err.message || "Update failed"); });
+            return;
+        }
+
         const point = currentPoint();
         if (editing) {
             setEditError("");
@@ -82,8 +131,17 @@ const Sidebar = ({ children, create, append, update, polys, activePolyId, setAct
         create(point, kind).then(() => { setPtLabel("") });
     }
 
+    function handleSidebarKeyDown(e) {
+        if (e.key !== "Escape") return;
+        if (editing) {
+            setEditing(null);
+        } else if (isBulk) {
+            setSelected([]);
+        }
+    }
+
     return (
-        <div id="sidebar" className={sidebarOpen ? "sidebar-open" : "sidebar-closed"}>
+        <div id="sidebar" className={sidebarOpen ? "sidebar-open" : "sidebar-closed"} onKeyDown={handleSidebarKeyDown}>
             <div id="sidebarshrink" onClick={() => { localStorage.setItem(sidebarOpenKey, !sidebarOpen); setSidebarOpen(!sidebarOpen) }}>{sidebarOpen ? "«" : "»"}</div>
             <div id="search">
                 <form id="searchform" onSubmit={handleSearchSubmit}>
@@ -91,31 +149,37 @@ const Sidebar = ({ children, create, append, update, polys, activePolyId, setAct
                 </form>
             </div>
             <div id="newpoint">
-                <form id="pointform" className={editing ? "editing" : ""} onSubmit={handleFormSubmit} onKeyDown={(e) => { if (editing && e.key === "Escape") setEditing(null); }}>
-                    <div id="pointrow">
-                        <div><label htmlFor="x">x</label><input id="x" name="x" type="number" min="-10000" max="10000" required value={ptX} onChange={(e) => setPtX(e.target.value)} /></div>
-                        <div><label htmlFor="y">y</label><input id="y" name="y" type="number" min="-10000" max="10000" required value={ptY} onChange={(e) => setPtY(e.target.value)} /></div>
-                    </div>
-                    <div><label htmlFor="label">Label</label><input type="text" id="label" name="label" autoComplete="off" value={ptLabel} onChange={(e) => setPtLabel(e.target.value)} /></div>
+                <form id="pointform" className={editing || isBulk ? "editing" : ""} onSubmit={handleFormSubmit}>
+                    {isBulk ? (
+                        <div id="bulkrow">
+                            <span>{validSelected.length} / {pointCount} {pointCount === 1 ? "point" : "points"}</span>
+                            <button
+                                type="button"
+                                className="bulkall-btn"
+                                disabled={allSelected}
+                                onClick={() => setSelected(Array.from({ length: pointCount }, (_, i) => i))}
+                            >All</button>
+                        </div>
+                    ) : [
+                        <div key="pointrow" id="pointrow">
+                            <div><label htmlFor="x">x</label><input id="x" name="x" type="number" min="-10000" max="10000" required value={ptX} onChange={(e) => setPtX(e.target.value)} /></div>
+                            <div><label htmlFor="y">y</label><input id="y" name="y" type="number" min="-10000" max="10000" required value={ptY} onChange={(e) => setPtY(e.target.value)} /></div>
+                        </div>,
+                        <div key="labelrow"><label htmlFor="label">Label</label><input type="text" id="label" name="label" autoComplete="off" value={ptLabel} onChange={(e) => setPtLabel(e.target.value)} /></div>,
+                    ]}
                     <div>
                         <label htmlFor="biome">Biome</label>
-                        <select id="biome" name="biome" value={ptBiome} onChange={(e) => setPtBiome(e.target.value)}>
-                            <option value="">None</option>
-                            <option value="meadows">Meadows</option>
-                            <option value="forest">Black Forest</option>
-                            <option value="swamp">Swamp</option>
-                            <option value="mountain">Mountain</option>
-                            <option value="ocean">Ocean</option>
-                            <option value="plains">Plains</option>
-                            <option value="mistlands">Mistlands</option>
-                            <option value="north">Deep North</option>
-                            <option value="ashlands">Ashlands</option>
+                        <select id="biome" name="biome" value={ptBiome} onChange={(e) => { setPtBiome(e.target.value); if (isBulk) setBulkBiomeDirty(true); }}>
+                            {isBulk && ptBiome === MIXED_BIOME && <option value={MIXED_BIOME} disabled>Mixed</option>}
+                            {biomeOptions.map(opt => (
+                                <option key={opt[0]} value={opt[0]}>{opt[1]}</option>
+                            ))}
                         </select>
                     </div>
                     <div id="buttonrow">
-                        {editing ? [
-                            <input key="save" type="submit" value="Save" name="save" className="append-btn" />,
-                            <button key="cancel" type="button" className="cancel-btn" onClick={() => setEditing(null)}>Cancel</button>,
+                        {editing || isBulk ? [
+                            <input key="save" type="submit" value="Save" name="save" className="append-btn" disabled={isBulk && ptBiome === MIXED_BIOME} />,
+                            <button key="cancel" type="button" className="cancel-btn" onClick={() => { if (editing) { setEditing(null); } else { setSelected([]); } }}>Cancel</button>,
                         ] : [
                             <input key="append" type="submit" value="Append" name="append" className="append-btn" disabled={canAppend()} />,
                             <div key="new" className="dropdown">

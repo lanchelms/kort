@@ -55,6 +55,7 @@ func NewRouter(svc *Service) *Router {
 
 		r.Route("/points", func(r chi.Router) {
 			r.Put("/{polyId}", svc.addPoints)
+			r.Patch("/{polyId}/biome", svc.updatePointsBiome)
 		})
 
 		r.Route("/ping", func(r chi.Router) {

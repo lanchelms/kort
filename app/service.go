@@ -237,6 +237,61 @@ func (s *Service) updatePoint(w http.ResponseWriter, r *http.Request) {
 	s.encode(w, pt, nil)
 }
 
+type UpdateBiomeRequest struct {
+	Offsets []int `json:"offsets"`
+	Biome   Biome `json:"biome"`
+}
+
+func (s *Service) updatePointsBiome(w http.ResponseWriter, r *http.Request) {
+	user, ok := r.Context().Value(UserContextKey).(*User)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	id := chi.URLParam(r, "polyId")
+
+	var req UpdateBiomeRequest
+	if err := s.decode(r, &req); err != nil {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	if len(req.Offsets) == 0 {
+		http.Error(w, "offsets required", http.StatusBadRequest)
+		return
+	}
+	if req.Biome != "" && !req.Biome.Valid() {
+		http.Error(w, "invalid biome", http.StatusBadRequest)
+		return
+	}
+
+	p, err := s.store.Polys().Get(id)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			http.Error(w, "poly not found", http.StatusNotFound)
+			return
+		}
+		s.error(w, err)
+		return
+	}
+
+	if !user.Can(Update, p.UserID) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+
+	if !p.SetBiome(req.Offsets, req.Biome) {
+		http.Error(w, "point not found", http.StatusNotFound)
+		return
+	}
+	if err := s.store.Polys().Replace(p); err != nil {
+		s.error(w, err)
+		return
+	}
+
+	s.encode(w, p.Points, nil)
+}
+
 func (s *Service) addPoints(w http.ResponseWriter, r *http.Request) {
 	user, ok := r.Context().Value(UserContextKey).(*User)
 	if !ok {

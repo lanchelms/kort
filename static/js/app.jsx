@@ -11,6 +11,7 @@ const App = () => {
     const [userId, setUserId] = React.useState();
     const [pointStream, setPointStream] = React.useState();
     const [editing, setEditing] = React.useState(null);
+    const [selected, setSelected] = React.useState([]);
 
     const headers = { "Content-Type": "application/json" }
     if (bearer) {
@@ -19,11 +20,13 @@ const App = () => {
 
     React.useEffect(() => {
         setEditing(null);
+        setSelected([]);
     }, [activePolyId]);
 
     React.useEffect(() => {
         if (!bearer) {
             setEditing(null);
+            setSelected([]);
         }
         if (bearer === undefined) return;
         const tokenStorage = localStorage.getItem("token");
@@ -184,6 +187,37 @@ const App = () => {
             });
     }
 
+    function updateBiome(polyId, offsets, biome) {
+        return fetch(`/points/${polyId}/biome`, {
+            body: JSON.stringify({ offsets: offsets, biome: biome }),
+            method: "PATCH",
+            headers: headers,
+        }).then(res => {
+            if (res.status === 401) {
+                localStorage.removeItem("token");
+                setBearer();
+                throw new Error("Session invalid");
+            }
+            if (res.status === 403) {
+                throw new Error("Not allowed to edit this item");
+            }
+            if (!res.ok) {
+                throw new Error(res.statusText || "Failed to update biome");
+            }
+
+            return res.json();
+        }).then(points => {
+            setPolys(prev => prev.map(poly => {
+                if (poly.id !== polyId) return poly;
+                return Object.assign({}, poly, { points: points });
+            }));
+            if (editing && editing.polyId === polyId && offsets.indexOf(editing.index) !== -1) {
+                setEditing(prev => prev ? Object.assign({}, prev, { point: points[prev.index] }) : null);
+            }
+            return points;
+        });
+    }
+
     function remove(p, i) {
         return fetch(`/point/${p}/${i}`, { method: "DELETE", headers: headers })
             .then(res => {
@@ -193,6 +227,9 @@ const App = () => {
 
                 if (editing && editing.polyId === p) {
                     setEditing(null);
+                }
+                if (activePolyId === p) {
+                    setSelected([]);
                 }
                 setPolys(prev => {
                     let active = prev.find(poly => poly.id === p);
@@ -228,17 +265,22 @@ const App = () => {
         remove,
         editing,
         setEditing,
+        selected,
+        setSelected,
     }
 
     const sidebarProps = {
         create,
         append,
         update,
+        updateBiome,
         polys,
         activePolyId,
         setActivePoint,
         editing,
         setEditing,
+        selected,
+        setSelected,
     }
 
     const pingProps = {
