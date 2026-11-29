@@ -15,6 +15,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 )
 
 type AdminServer struct {
@@ -67,12 +69,8 @@ func StartAdminServer(dbPath string, store *Store) (*AdminServer, error) {
 		return nil, err
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/add-user", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
+	router := chi.NewRouter()
+	router.Post("/add-user", func(w http.ResponseWriter, r *http.Request) {
 		var req addUserRequest
 		if err := json.NewDecoder(r.Body).
 			Decode(&req); err != nil || req.Name == "" ||
@@ -89,11 +87,7 @@ func StartAdminServer(dbPath string, store *Store) (*AdminServer, error) {
 		_ = json.NewEncoder(w).Encode(u)
 	})
 
-	mux.HandleFunc("/edit-permissions", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
+	router.Post("/edit-permissions", func(w http.ResponseWriter, r *http.Request) {
 		var req editPermissionsRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "invalid request", http.StatusBadRequest)
@@ -116,7 +110,7 @@ func StartAdminServer(dbPath string, store *Store) (*AdminServer, error) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
-	srv := &http.Server{Handler: mux}
+	srv := &http.Server{Handler: router}
 	go func() {
 		if err := srv.Serve(
 			ln,
