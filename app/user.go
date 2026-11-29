@@ -116,8 +116,8 @@ func AddUser() *cli.Command {
 			}
 
 			b := NewBearer(u.UserID, c.String("token"))
-			fmt.Printf("User %s created with ID %s - bearer: %q\n", u.Name, u.UserID, b)
-			return nil
+			_, err = fmt.Fprintf(c.App.Writer, "User %s created with ID %s - bearer: %q\n", u.Name, u.UserID, b)
+			return err
 		},
 	}
 }

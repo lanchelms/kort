@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -14,7 +15,13 @@ import (
 )
 
 func main() {
-	app := &cli.App{
+	if err := newKortApp().Run(os.Args); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func newKortApp() *cli.App {
+	return &cli.App{
 		Name:        "kort",
 		Description: "kort is the poly server for the kort app",
 		Flags: []cli.Flag{
@@ -26,37 +33,35 @@ func main() {
 			app.EditPermissions(),
 		},
 		Action: func(c *cli.Context) error {
-			store := app.NewStore(c.String("db"), "users", "polys")
-			defer store.Cleanup()
-
-			if admin, err := app.StartAdminServer(c.String("db"), store); err != nil {
-				log.Printf("Warning: live CLI user management disabled (%v)", err)
-			} else {
-				defer admin.Close()
-			}
-
-			router := app.NewRouter(app.NewService(store))
-			srv := &http.Server{
-				Addr:    c.String("listen"),
-				Handler: router.Mux(),
-			}
-
-			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-			defer stop()
-			go func() {
-				<-ctx.Done()
-				_ = srv.Close()
-			}()
-
-			log.Printf("Listening on %s...", srv.Addr)
-			if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			listener, err := net.Listen("tcp", c.String("listen"))
+			if err != nil {
 				return err
 			}
-			return nil
+			ctx, stop := signal.NotifyContext(c.Context, os.Interrupt, syscall.SIGTERM)
+			defer stop()
+			return serveKort(ctx, listener, c.String("db"))
 		},
 	}
+}
 
-	if err := app.Run(os.Args); err != nil {
-		log.Fatal(err)
+func serveKort(ctx context.Context, listener net.Listener, dbPath string) error {
+	store := app.NewStore(dbPath, "users", "polys")
+	defer store.Cleanup()
+
+	if admin, err := app.StartAdminServer(dbPath, store); err != nil {
+		log.Printf("Warning: live CLI user management disabled (%v)", err)
+	} else {
+		defer admin.Close()
 	}
+
+	router := app.NewRouter(app.NewService(store))
+	server := &http.Server{Handler: router.Mux()}
+	stop := context.AfterFunc(ctx, func() { _ = server.Close() })
+	defer stop()
+
+	log.Printf("Listening on %s...", listener.Addr())
+	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }

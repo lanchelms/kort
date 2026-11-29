@@ -106,7 +106,7 @@ func (o *Object[T]) List() ([]T, error) {
 }
 
 func (o *Object[T]) Delete(id string) error {
-	return o.db.View(func(tx *bolt.Tx) error {
+	return o.db.Update(func(tx *bolt.Tx) error {
 		bucket := tx.Bucket(Key(o.bucket))
 		if bucket == nil {
 			return ErrNoBucket
