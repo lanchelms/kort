@@ -81,8 +81,11 @@ guild_id = "234567890123456789"
 Supply the client secret through `KORT_DISCORD_CLIENT_SECRET` and run
 `./kort --discord-config discord.toml --public-origin https://kort.example.com`.
 Serve the browser-facing origin over HTTPS, for example through a reverse proxy,
-and omit the OAuth callback query string from proxy access logs. Restart Kort to
-apply configuration changes. Local token login is also available.
+and omit the OAuth callback query string from proxy access logs. Rate limiting
+`/auth/discord/login` and `/auth/discord/callback` (for example with a reverse
+proxy) is recommended to avoid repeated failed login attempts from triggering
+Discord API rate limits. Restart Kort to apply configuration changes. Local
+token login is also available.
 
 Discord sign-in requires guild membership, completed membership screening, and
 a mapped role. Kort combines permissions from all matching roles. A role mapped
