@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -147,7 +148,13 @@ type kortFixture struct {
 
 func startTestKort(t *testing.T) kortFixture {
 	t.Helper()
-	db := filepath.Join(t.TempDir(), "kort.db")
+	// Use a short dir name so the admin Unix socket stays within macOS's 104-byte sun_path limit.
+	dir, err := os.MkdirTemp("", "kort-*")
+	if err != nil {
+		t.Fatalf("create temp dir for Kort: %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	db := filepath.Join(dir, "kort.db")
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen for Kort HTTP server: %v", err)
