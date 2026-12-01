@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -277,4 +278,113 @@ func TestUpdatePointsBiome(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDeletePoint(t *testing.T) {
+	store := NewStore(filepath.Join(t.TempDir(), "test.db"), "users", "polys")
+	defer store.Cleanup()
+
+	newUser := func(name, pass string, rights ...AccessRight) (*User, string) {
+		u := &User{Name: name, Rights: rights}
+		if err := u.SetToken(pass); err != nil {
+			t.Fatalf("SetToken: %v", err)
+		}
+		u, err := store.Users().New(u)
+		if err != nil {
+			t.Fatalf("Users().New: %v", err)
+		}
+		return u, NewBearer(u.UserID, pass)
+	}
+
+	owner, ownerAuth := newUser("owner", "secret")
+	_, otherAuth := newUser("other", "secret")
+	_, editorAuth := newUser("editor", "secret", Update)
+	_, adminAuth := newUser("admin", "secret", Update, Delete)
+
+	newPoly := func(t *testing.T, pts ...Point) *Poly {
+		t.Helper()
+		p, err := store.Polys().New(NewPoly(NewPolyData{Kind: Outline, Points: pts}, owner.UserID))
+		if err != nil {
+			t.Fatalf("Polys().New: %v", err)
+		}
+		return p
+	}
+
+	mux := NewRouter(NewService(store)).Mux()
+	doDelete := func(path, auth string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodDelete, path, nil)
+		req.Header.Set("Authorization", auth)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec
+	}
+
+	t.Run("other user cannot delete point", func(t *testing.T) {
+		poly := newPoly(t, NewPoint(10, 20, "first", "meadows"))
+		if rec := doDelete("/point/"+poly.PolyID+"/0", otherAuth); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("expected 401, got %d", rec.Code)
+		}
+	})
+
+	t.Run("update-only non-owner can delete non-final point but not final point", func(t *testing.T) {
+		poly := newPoly(t, NewPoint(10, 20, "first", "meadows"), NewPoint(30, 40, "second", "ocean"))
+		if rec := doDelete("/point/"+poly.PolyID+"/0", editorAuth); rec.Code != http.StatusOK {
+			t.Fatalf("non-final delete expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec := doDelete("/point/"+poly.PolyID+"/0", editorAuth); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("final delete expected 401, got %d: %s", rec.Code, rec.Body.String())
+		}
+		stored, err := store.Polys().Get(poly.PolyID)
+		if err != nil || len(stored.Points) != 1 {
+			t.Fatalf("expected 1 point remaining, got err=%v poly=%+v", err, stored)
+		}
+	})
+
+	t.Run("non-owner with Update and Delete rights can delete final point", func(t *testing.T) {
+		poly := newPoly(t, NewPoint(10, 20, "only", "meadows"))
+		if rec := doDelete("/point/"+poly.PolyID+"/0", adminAuth); rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if _, err := store.Polys().Get(poly.PolyID); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("expected ErrNotFound, got %v", err)
+		}
+	})
+
+	t.Run("out of bounds offset returns 404 without mutating poly", func(t *testing.T) {
+		poly := newPoly(t, NewPoint(10, 20, "first", "meadows"), NewPoint(30, 40, "second", "ocean"))
+		if rec := doDelete("/point/"+poly.PolyID+"/99", ownerAuth); rec.Code != http.StatusNotFound {
+			t.Fatalf("expected 404, got %d", rec.Code)
+		}
+		stored, err := store.Polys().Get(poly.PolyID)
+		if err != nil || len(stored.Points) != 2 {
+			t.Fatalf("expected 2 points remaining, got err=%v poly=%+v", err, stored)
+		}
+	})
+
+	t.Run("deleting non-final point keeps poly", func(t *testing.T) {
+		poly := newPoly(t, NewPoint(10, 20, "first", "meadows"), NewPoint(30, 40, "second", "ocean"))
+		if rec := doDelete("/point/"+poly.PolyID+"/0", ownerAuth); rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		stored, err := store.Polys().Get(poly.PolyID)
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if len(stored.Points) != 1 || stored.Points[0].Label != "second" {
+			t.Fatalf("unexpected remaining points: %+v", stored.Points)
+		}
+	})
+
+	t.Run("deleting final point removes poly and repeat delete returns 404", func(t *testing.T) {
+		poly := newPoly(t, NewPoint(10, 20, "only", "meadows"))
+		if rec := doDelete("/point/"+poly.PolyID+"/0", ownerAuth); rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if _, err := store.Polys().Get(poly.PolyID); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("expected ErrNotFound after deleting last point, got %v", err)
+		}
+		if rec := doDelete("/point/"+poly.PolyID+"/0", ownerAuth); rec.Code != http.StatusNotFound {
+			t.Fatalf("repeat delete expected 404, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
 }

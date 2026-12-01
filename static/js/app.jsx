@@ -38,6 +38,12 @@ const App = () => {
     }, [activePolyId]);
 
     React.useEffect(() => {
+        if (activePolyId && polys && !polys.some(poly => poly.id === activePolyId)) {
+            setActivePolyId("");
+        }
+    }, [polys, activePolyId]);
+
+    React.useEffect(() => {
         if (editing || selected.length > 0) {
             cancelDrawing();
         }
@@ -131,11 +137,14 @@ const App = () => {
 
             return res.json();
         }).then(json => {
-            setPolys(json);
+            const nonEmpty = (json || []).filter(poly => poly.points && poly.points.length > 0);
+            setPolys(nonEmpty);
 
-            if (json.length > 0) {
-                let newest = json.reduce((a, b) => { return Number(a.id) > Number(b.id) ? a : b });
+            if (nonEmpty.length > 0) {
+                let newest = nonEmpty.reduce((a, b) => { return Number(a.id) > Number(b.id) ? a : b });
                 setActivePolyId(newest.id);
+            } else {
+                setActivePolyId("");
             }
 
             setTimeout(function () {
@@ -252,13 +261,17 @@ const App = () => {
                 if (activePolyId === p) {
                     setSelected([]);
                 }
-                setPolys(prev => {
-                    let active = prev.find(poly => poly.id === p);
-                    if (active) {
-                        active.points.splice(i, 1);
+                setPolys(prev => (prev || []).reduce((acc, poly) => {
+                    if (poly.id !== p) {
+                        acc.push(poly);
+                        return acc;
                     }
-                    return [...prev];
-                });
+                    const points = poly.points.filter((_, idx) => idx !== i);
+                    if (points.length > 0) {
+                        acc.push(Object.assign({}, poly, { points: points }));
+                    }
+                    return acc;
+                }, []));
             });
     }
 
