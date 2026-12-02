@@ -28,17 +28,22 @@ func NewRouter(svc *Service) *Router {
 	)
 
 	// Keep OAuth callback URLs out of the request logger.
-	r.Get("/auth/session", svc.sessionStatus)
-	if svc.discord != nil {
-		r.Get("/auth/discord/login", svc.discord.login)
-		r.Get(callbackPath, svc.discordCallback)
-		r.Post("/auth/logout", svc.discord.logout)
-	}
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.SetHeader("Cache-Control", "no-store"))
+
+		r.Get("/auth/session", svc.sessionStatus)
+		if svc.discord != nil {
+			r.Get("/auth/discord/login", svc.discord.login)
+			r.Get(callbackPath, svc.discordCallback)
+			r.Post("/auth/logout", svc.discord.logout)
+		}
+	})
 
 	// Authenticated / logged routes
 	r.Group(func(r chi.Router) {
 		r.Use(
 			middleware.Logger,
+			middleware.SetHeader("Cache-Control", "no-store"),
 			svc.auth,
 		)
 

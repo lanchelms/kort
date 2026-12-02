@@ -102,7 +102,6 @@ func cookieValue(r *http.Request, name string) string {
 }
 
 func (d *DiscordAuth) login(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
 	verifier := oauth2.GenerateVerifier()
 	attempt := d.signCookie(attemptCookie, verifier, attemptLifetime)
 	discordCookie(w, attemptCookie, attempt, int(attemptLifetime.Seconds()))
@@ -110,7 +109,6 @@ func (d *DiscordAuth) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) discordCallback(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	d := s.discord
 	query := r.URL.Query()
@@ -234,7 +232,6 @@ func (d *DiscordAuth) fetch(r *http.Request, client *http.Client, token *oauth2.
 }
 
 func (s *Service) sessionStatus(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
 	s.encode(w, struct {
 		Discord bool  `json:"discord"`
 		User    *User `json:"user"`

@@ -83,6 +83,7 @@ func TestDiscordSignIn(t *testing.T) {
 		t.Helper()
 		res := request("GET", "/auth/discord/login", "", "", nil)
 		defer res.Body.Close()
+		require.Equal(t, "no-store", res.Header.Get("Cache-Control"))
 		redirect, err := res.Location()
 		require.NoError(t, err)
 		cookies := res.Cookies()
@@ -98,6 +99,7 @@ func TestDiscordSignIn(t *testing.T) {
 		path, attempt := begin()
 		res := request("GET", path, "", "", attempt)
 		defer res.Body.Close()
+		require.Equal(t, "no-store", res.Header.Get("Cache-Control"))
 		require.Equal(t, "/?discord="+expected, res.Header.Get("Location"))
 		for _, cookie := range res.Cookies() {
 			if cookie.Name == sessionCookie {
@@ -139,12 +141,14 @@ func TestDiscordSignIn(t *testing.T) {
 		method, path, origin, bearer string
 		status                       int
 	}{
+		{"GET", "/auth/session", "", "", 200},
 		{"GET", "/users/", "", "", 200},
 		{"GET", "/users/", "", "Bearer invalid", 401},
 		{"PUT", "/ping/", "https://other.example", "", 403},
 	} {
 		res := request(tc.method, tc.path, tc.origin, tc.bearer, session)
 		require.Equal(t, tc.status, res.StatusCode)
+		require.Equal(t, "no-store", res.Header.Get("Cache-Control"))
 		_ = res.Body.Close()
 	}
 
@@ -177,6 +181,7 @@ func TestDiscordSignIn(t *testing.T) {
 
 	res = request("POST", "/auth/logout", d.origin, "", session)
 	require.Equal(t, 204, res.StatusCode)
+	require.Equal(t, "no-store", res.Header.Get("Cache-Control"))
 	require.Len(t, res.Cookies(), 2)
 	require.Equal(t, sessionCookie, res.Cookies()[0].Name)
 	require.Equal(t, attemptCookie, res.Cookies()[1].Name)
