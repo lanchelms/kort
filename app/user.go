@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	argon2id "github.com/bmhatfield/kort/argon2"
@@ -88,6 +89,9 @@ func createUser(store *Store, name, token string) (*User, error) {
 }
 
 func setUserRights(store *Store, id string, rights []AccessRight) error {
+	if strings.HasPrefix(id, discordPrefix) {
+		return errors.New("role mappings manage Discord permissions")
+	}
 	u, err := store.Users().Get(id)
 	if err != nil {
 		return err
@@ -155,4 +159,13 @@ func EditPermissions() *cli.Command {
 			return editPermissions(c.String("db"), c.String("id"), rights)
 		},
 	}
+}
+
+func (s *Store) upsertDiscord(user *User) error {
+	return s.Users().Upsert(user.ID(), func(previous *User) *User {
+		if previous != nil {
+			user.Created = previous.Created
+		}
+		return user
+	})
 }

@@ -5,11 +5,15 @@ const App = () => {
     const [activePoint, setActivePoint] = React.useState();
     const [pingPoints, setPingPoints] = React.useState([]);
     const [otherPingPoints, setOtherPingPoints] = React.useState([]);
-    const [bearer, setBearer] = React.useState(localStorage.getItem("token"));
+    const [discordOutcome] = React.useState(new URLSearchParams(window.location.search).get("discord"));
+    const [bearer, setBearer] = React.useState(() =>
+        discordOutcome === "ok" ? null : localStorage.getItem("token"));
+    const [session, setSession] = React.useState(null);
+    const [authError, setAuthError] = React.useState("");
+    const userId = session && session.user ? session.user.id : null;
+    const signedIn = Boolean(userId);
     const [isLoading, setIsLoading] = React.useState(true);
     const [users, setUsers] = React.useState();
-    const [userId, setUserId] = React.useState();
-    const [pointStream, setPointStream] = React.useState();
     const [editing, setEditing] = React.useState(null);
     const [selected, setSelected] = React.useState([]);
     const [drawKind, setDrawKind] = React.useState("");
@@ -44,58 +48,98 @@ const App = () => {
     }, [editing, selected]);
 
     React.useEffect(() => {
-        if (!bearer) {
-            setEditing(null);
-            setSelected([]);
-            cancelDrawing();
-        }
-        if (bearer === undefined) return;
-        const tokenStorage = localStorage.getItem("token");
-        if (tokenStorage == null) return;
-
-        let token;
-        try {
-            token = JSON.parse(atob(tokenStorage.trim()));
-        } catch (_err) {
-            console.log("removing bad token");
-            localStorage.removeItem("token");
-            return;
-        }
-
-
-        setUserId(token.i);
-    }, [bearer]);
+        if (!discordOutcome) return;
+        if (discordOutcome === "denied") setAuthError("Your Discord account needs an eligible role in the configured server.");
+        if (discordOutcome === "failed") setAuthError("Discord sign-in failed. Please try again.");
+        window.history.replaceState(null, "", "/");
+    }, []);
 
     React.useEffect(() => {
-        if (!bearer) return;
+        let active = true;
+        fetch("/auth/session", { headers }).then(res => {
+            if (!res.ok) throw new Error("Could not check sign-in");
+            return res.json();
+        }).then(status => {
+            if (!active) return;
+            if (discordOutcome === "ok" && !bearer) {
+                if (status.user && status.user.id.startsWith("discord:")) {
+                    localStorage.removeItem("token");
+                } else {
+                    const saved = localStorage.getItem("token");
+                    if (saved) setBearer(saved);
+                }
+            }
+            setSession(status);
+            if (bearer && !status.user) {
+                localStorage.removeItem("token");
+                setBearer(null);
+                setAuthError("Local token is invalid.");
+            }
+        }).catch(err => {
+            if (active) setAuthError(err.message);
+        });
+        return () => { active = false; };
+    }, [bearer]);
 
-        if (pointStream === undefined) {
-            const stream = new EventSource("/events?stream=points");
-
-            // Ping handler
-            stream.addEventListener("ping", (e) => {
-                const m = JSON.parse(e.data);
-
-                // Add new point. Keep a max of 20 previous.
-                setOtherPingPoints(prev => {
-                    return [...prev.slice(-20), m];
-                });
-
-                // Clear the point after 90 seconds.
-                setTimeout(() => {
-                    setOtherPingPoints(prev => {
-                        return [...prev.filter((pt) => {
-                            return !(pt.point.x === m.point.x && pt.point.y === m.point.y);
-                        })];
-                    });
-                }, 300000);
-            });
-
-            setPointStream(stream);
-            return
+    async function authenticatedFetch(path, options) {
+        const response = await fetch(path, options);
+        if (response.status === 401) {
+            // Some existing permission denials also return 401.
+            const check = await fetch("/auth/session", { headers });
+            if (check.ok && !(await check.json()).user) {
+                localStorage.removeItem("token");
+                setBearer(null);
+                setSession(current => current ? { ...current, user: null } : null);
+                setAuthError("Session expired. Sign in again.");
+            }
         }
-    }, [pointStream, bearer]);
+        return response;
+    }
 
+    async function logout() {
+        if (session && session.discord) {
+            try {
+                const response = await fetch("/auth/logout", { method: "POST" });
+                if (!response.ok) throw new Error("Could not sign out");
+            } catch (_err) {
+                setAuthError("Could not sign out. Please try again.");
+                return;
+            }
+        }
+        localStorage.removeItem("token");
+        setBearer(null);
+        setSession(current => current ? { ...current, user: null } : null);
+        setAuthError("");
+    }
+
+    React.useEffect(() => {
+        if (signedIn) return;
+        setEditing(null);
+        setSelected([]);
+        setUsers(undefined);
+        cancelDrawing();
+    }, [signedIn]);
+
+    React.useEffect(() => {
+        if (!signedIn) return;
+        const stream = new EventSource("/events?stream=points");
+        const timers = new Set();
+        stream.addEventListener("ping", e => {
+            const message = JSON.parse(e.data);
+            setOtherPingPoints(prev => [...prev.slice(-20), message]);
+            const timer = setTimeout(() => {
+                timers.delete(timer);
+                setOtherPingPoints(prev => prev.filter(point =>
+                    point.point.x !== message.point.x || point.point.y !== message.point.y));
+            }, 300000);
+            timers.add(timer);
+        });
+        return () => {
+            stream.close();
+            timers.forEach(timer => clearTimeout(timer));
+            setOtherPingPoints([]);
+        };
+    }, [signedIn]);
 
     function handleLoginSubmit(e) {
         e.preventDefault();
@@ -104,27 +148,30 @@ const App = () => {
         const token = data.get("token");
 
         if (token) {
+            setAuthError("");
+            setSession(current => current ? { ...current, user: null } : null);
             localStorage.setItem("token", token.trim());
             setBearer(token.trim());
         }
     }
 
     React.useEffect(() => {
-        if (!bearer) return;
+        if (!signedIn) return;
 
-        fetch("/users", { headers: headers }).then(res => {
-            if (!res.ok) {
-                throw new Error(res.statusText, res.body);
-            }
-
+        let active = true;
+        authenticatedFetch("/users", { headers }).then(res => {
+            if (!res.ok) throw new Error("Could not load users");
             return res.json();
         }).then(json => {
-            setUsers(json);
+            if (active) setUsers(json);
+        }).catch(err => {
+            if (active) setAuthError(err.message);
         });
-    }, [bearer]);
+        return () => { active = false; };
+    }, [userId]);
 
     React.useEffect(() => {
-        fetch("/polys", { headers: headers }).then(res => {
+        fetch("/polys").then(res => {
             if (!res.ok) {
                 throw new Error(res.statusText, res.body);
             }
@@ -142,10 +189,10 @@ const App = () => {
                 setIsLoading(false);
             }, 150);
         });
-    }, [bearer]);
+    }, []);
 
     function append(point) {
-        return fetch(`/points/${activePolyId}`, { body: JSON.stringify([point]), method: "PUT", headers: headers })
+        return authenticatedFetch(`/points/${activePolyId}`, { body: JSON.stringify([point]), method: "PUT", headers: headers })
             .then(res => {
                 if (!res.ok) {
                     throw new Error(res.statusText, res.body);
@@ -165,7 +212,7 @@ const App = () => {
             points: Array.isArray(point) ? point : [point],
         };
 
-        return fetch("/poly", { body: JSON.stringify(update), method: "POST", headers: headers }
+        return authenticatedFetch("/poly", { body: JSON.stringify(update), method: "POST", headers: headers }
         ).then(res => {
             if (!res.ok) {
                 throw new Error(res.statusText, res.body);
@@ -181,13 +228,8 @@ const App = () => {
     }
 
     function update(polyId, index, point) {
-        return fetch(`/point/${polyId}/${index}`, { body: JSON.stringify(point), method: "PUT", headers: headers })
+        return authenticatedFetch(`/point/${polyId}/${index}`, { body: JSON.stringify(point), method: "PUT", headers: headers })
             .then(res => {
-                if (res.status === 401) {
-                    localStorage.removeItem("token");
-                    setBearer();
-                    throw new Error("Session invalid");
-                }
                 if (res.status === 403) {
                     throw new Error("Not allowed to edit this item");
                 }
@@ -209,16 +251,11 @@ const App = () => {
     }
 
     function updateBiome(polyId, offsets, biome) {
-        return fetch(`/points/${polyId}/biome`, {
+        return authenticatedFetch(`/points/${polyId}/biome`, {
             body: JSON.stringify({ offsets: offsets, biome: biome }),
             method: "PATCH",
             headers: headers,
         }).then(res => {
-            if (res.status === 401) {
-                localStorage.removeItem("token");
-                setBearer();
-                throw new Error("Session invalid");
-            }
             if (res.status === 403) {
                 throw new Error("Not allowed to edit this item");
             }
@@ -240,7 +277,7 @@ const App = () => {
     }
 
     function remove(p, i) {
-        return fetch(`/point/${p}/${i}`, { method: "DELETE", headers: headers })
+        return authenticatedFetch(`/point/${p}/${i}`, { method: "DELETE", headers: headers })
             .then(res => {
                 if (!res.ok) {
                     throw new Error(res.statusText, res.body);
@@ -279,13 +316,13 @@ const App = () => {
 
     function handleSelectPoint(polyId, index, point) {
         setActivePoint(Object.assign({}, point, { polyId: polyId, index: index }));
-        if (bearer) {
+        if (signedIn) {
             setActivePolyId(polyId);
         }
     }
 
     function handleEditPoint(polyId, index, point) {
-        if (!bearer) return;
+        if (!signedIn) return;
         cancelDrawing();
         setSelected([]);
         setActivePolyId(polyId);
@@ -444,8 +481,8 @@ const App = () => {
     const pingProps = {
         setActivePoint,
         setPingPoints,
-        pingPoints,
         headers,
+        authenticatedFetch,
     }
 
     return (
@@ -457,7 +494,7 @@ const App = () => {
                 otherPingPoints={otherPingPoints}
                 getUser={getUser}
                 onSelectPoint={handleSelectPoint}
-                onEditPoint={bearer ? handleEditPoint : undefined}
+                onEditPoint={signedIn ? handleEditPoint : undefined}
                 drawKind={drawKind}
                 drawPoints={drawPoints}
                 drawBiome={drawBiome}
@@ -465,20 +502,22 @@ const App = () => {
                 onAddDrawPoint={addDrawPoint}
                 onFinishDraw={finishDrawing}
             />
-            <img id="logout" src="images/xmark.svg" onClick={() => { localStorage.removeItem("token"); setPolys(); setBearer(); }} />
+            {signedIn && <img id="logout" src="images/xmark.svg" onClick={logout} />}
             <Compass />
-            {bearer && <Ping {...pingProps} />}
-            {bearer && <Sidebar {...sidebarProps}>
+            {signedIn && <Ping {...pingProps} />}
+            {signedIn && <Sidebar {...sidebarProps}>
                 <PolyList polys={polys} {...polyListProps} />
             </Sidebar>}
-            {!bearer &&
+            {!signedIn &&
                 <div id="login">
                     <form id="loginform" onSubmit={handleLoginSubmit}>
                         <label htmlFor="token">Token</label>
                         <input id="token" name="token" type="text" autoComplete="off" />
                         <input type="submit" value="Login" />
                     </form>
+                    {session && session.discord && <a href="/auth/discord/login">Sign in with Discord</a>}
                 </div>}
+            {authError && <p id="auth-error" role="alert">{authError}</p>}
             {isLoading && <div id="loading"><span className="loader"></span></div>}
         </div>
     )

@@ -575,3 +575,14 @@ form:invalid .append-btn {
 .flipY {
     transform: scaleY(-1);
 }
+
+#auth-error {
+    position: fixed;
+    left: 50%;
+    bottom: 1rem;
+    transform: translateX(-50%);
+    z-index: 10;
+    padding: .5rem 1rem;
+    background: #fff;
+    color: #111;
+}
